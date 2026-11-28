@@ -1,0 +1,58 @@
+{
+  "run_id": "0d626d79-02eb-45e7-8dd2-2e87ca077bc7",
+  "question": "¿Quién aprueba un pedido de emergencia grande?",
+  "started_at": "2026-11-28T23:15:15.681677+00:00",
+  "finished_at": "2026-11-28T23:15:19.174038+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-28T23:15:15.682922+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿Quién aprueba un pedido de emergencia grande?",
+        "error": null
+      },
+      "next": [
+        "retrieve"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "retrieve",
+      "started_at": "2026-11-28T23:15:15.683517+00:00",
+      "duration_ms": 324.8,
+      "output": {
+        "context": [
+          {
+            "source_document": "supplier-ordering",
+            "chunk_index": 3,
+            "section": "Procedimiento de Pedido a Proveedores",
+            "score": 0.6097,
+            "text": "Un pedido de emergencia requiere aprobación de Lucía Fernández (Gerente de Compras) si supera 500 USD (o el equivalente en COP)."
+          }
+        ]
+      },
+      "next": [
+        "generate_answer"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "generate_answer",
+      "started_at": "2026-11-28T23:15:16.008561+00:00",
+      "duration_ms": 3150.3,
+      "output": {
+        "answer": "Para un pedido de emergencia que supere los 500 USD (o el equivalente en COP), la aprobación la debe dar Lucía Fernández, Gerente de Compras."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "Para un pedido de emergencia que supere los 500 USD (o el equivalente en COP), la aprobación la debe dar Lucía Fernández, Gerente de Compras.",
+  "error": null,
+  "checkpoints": 5
+}

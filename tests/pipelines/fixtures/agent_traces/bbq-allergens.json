@@ -1,0 +1,65 @@
+{
+  "run_id": "a331e3c6-9084-4dcf-9236-0ef25f69b501",
+  "question": "¿La Costilla BBQ tiene alérgenos?",
+  "started_at": "2026-11-28T23:15:11.994483+00:00",
+  "finished_at": "2026-11-28T23:15:15.680910+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-28T23:15:11.995623+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿La Costilla BBQ tiene alérgenos?",
+        "error": null
+      },
+      "next": [
+        "retrieve"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "retrieve",
+      "started_at": "2026-11-28T23:15:11.996220+00:00",
+      "duration_ms": 405.1,
+      "output": {
+        "context": [
+          {
+            "source_document": "menu-allergens",
+            "chunk_index": 3,
+            "section": "Guía de Alérgenos del Menú",
+            "score": 0.7171,
+            "text": "No existe versión sin gluten certificada de la Costilla BBQ debido a la salsa importada; esto debe comunicarse siempre que se pregunte."
+          },
+          {
+            "source_document": "menu-allergens",
+            "chunk_index": 1,
+            "section": "Platos principales y sus alérgenos declarados",
+            "score": 0.5813,
+            "text": "Platos principales y sus alérgenos declarados:\n- Lomo a la Brasa: sin gluten, sin lácteos. Marinado contiene soya.\n- Costillas BBQ Brasaland: contiene soya (salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada.\n- Pollo a la Brasa clásico: sin gluten, sin lácteos, sin frutos secos.\n- Ensalada Tropical: contiene frutos secos (anacardo) y lácteos (queso feta).\n- Arepa de choclo (guarnición): contiene lácteos y huevo.\n- Salsa de la casa: contiene soya y sulfitos."
+          }
+        ]
+      },
+      "next": [
+        "generate_answer"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "generate_answer",
+      "started_at": "2026-11-28T23:15:12.401526+00:00",
+      "duration_ms": 3265.0,
+      "output": {
+        "answer": "La Costilla BBQ Brasaland contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada de este plato."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "La Costilla BBQ Brasaland contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada de este plato.",
+  "error": null,
+  "checkpoints": 5
+}
