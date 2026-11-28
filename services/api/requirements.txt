@@ -5,6 +5,8 @@ python-dotenv>=1.2.4,<2
 pydantic>=2,<3
 tinydb>=4.8,<5
 libpass[bcrypt]>=1.9.4
+# Explicit: libpass 1.9.5 no longer installs bcrypt through its [bcrypt] extra.
+bcrypt>=4.1,<6
 python-jose[cryptography]>=3.5.0
 psycopg2-binary>=2.9.13
 resend>=2.50.1,<3
@@ -14,3 +16,5 @@ prefect>=3
 celery[redis]>=5.4
 redis>=5
 flower>=2
+qdrant-client>=1.12
+openai>=1.50
