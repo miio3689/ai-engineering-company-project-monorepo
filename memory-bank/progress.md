@@ -524,3 +524,14 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Eval (`data/eval/test-queries.json`, 16 preguntas de los 4 manuales y 6 fuera de alcance): Recall@3 100 %, MRR 0,94, 0 cifras sin respaldo, y las 6 fuera de alcance responden que no hay información.
 - Tests: 23 en `tests/pipelines/test_rag.py` (stub de Qdrant y Qdrant en memoria, LLM simulado) y 5 en `uis/backoffice/tests/knowledge.test.mjs`.
 - Diseño: `docs/rag/rag-design.md`.
+
+## Agente de Soporte con LangGraph, Parte 1: migración y flujo del agente
+
+- `services/agent/`: el flujo RAG como grafo de LangGraph.
+  - Estado mínimo: `question`, `context`, `answer` y `error`, sin historial.
+  - Nodos: `receive_question`, `retrieve`, `generate_answer` y `no_information`. Reutilizan `retrieve()` y `generate_answer()` de `data/pipelines/rag.py` por separado, nunca `query()`.
+  - Aristas condicionales: pregunta vacía → END; sin contexto → respuesta honesta sin llamar al modelo.
+- Compilación explícita con validación estructural (`AgentGraphError`). Checkpoints en cada transición con `SqliteSaver` (`data/agent_runs/checkpoints.sqlite`), con inspección y reanudación probadas.
+- Un trace JSON por corrida en `data/agent_runs/traces/`, consultable con `scripts/agent_trace.py`.
+- `POST /agent/query` convive con `/knowledge/query`: devuelve `{answer, run_id}`, 422 para una pregunta rechazada y 503 sin detalles internos.
+- Evals contra traces grabados (`scripts/record_agent_traces.py`, `tests/pipelines/fixtures/agent_traces/`): 23 en `tests/pipelines/test_agent_evals.py` (ruta, orden y anclaje en el BRIEFING) y 15 tests unitarios en `tests/pipelines/test_agent_graph.py`. La suite completa (135) sigue pasando, incluidos los tests RAG.
