@@ -1,0 +1,65 @@
+{
+  "run_id": "a5a7db29-ebd7-4369-9c2d-efec2feadcdb",
+  "question": "¿Cuántos puntos necesito para el nivel Oro?",
+  "started_at": "2026-11-28T23:15:09.179408+00:00",
+  "finished_at": "2026-11-28T23:15:11.993633+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-28T23:15:09.184093+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿Cuántos puntos necesito para el nivel Oro?",
+        "error": null
+      },
+      "next": [
+        "retrieve"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "retrieve",
+      "started_at": "2026-11-28T23:15:09.184661+00:00",
+      "duration_ms": 1885.4,
+      "output": {
+        "context": [
+          {
+            "source_document": "loyalty-program",
+            "chunk_index": 1,
+            "section": "Niveles del programa",
+            "score": 0.5495,
+            "text": "Niveles del programa:\n- Bronce (0-19 puntos): 5% de descuento en bebidas los martes.\n- Plata (20-49 puntos): 10% de descuento en el plato principal, una vez al mes.\n- Oro (50+ puntos): 15% de descuento permanente y acceso a menú de temporada antes que el público general."
+          },
+          {
+            "source_document": "loyalty-program",
+            "chunk_index": 2,
+            "section": "Programa de Lealtad \"Brasa Points\"",
+            "score": 0.4386,
+            "text": "Los puntos se pueden redimir desde 15 puntos acumulados, en incrementos de 5. Cada 5 puntos redimidos equivalen a 20.000 COP (20 USD) de descuento en la cuenta. No se pueden combinar con otras promociones activas del mes."
+          }
+        ]
+      },
+      "next": [
+        "generate_answer"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "generate_answer",
+      "started_at": "2026-11-28T23:15:11.070424+00:00",
+      "duration_ms": 908.0,
+      "output": {
+        "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más.",
+  "error": null,
+  "checkpoints": 5
+}

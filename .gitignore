@@ -22,3 +22,6 @@ data/eval/*.log
 # Copias nocturnas de telemetry_events (pueden contener ids de usuario y sesión)
 data/raw/telemetry_*.csv
 data/raw/*.csv.partial
+
+# Agent runs (LangGraph): local traces and checkpoints, regenerated on every run.
+data/agent_runs/

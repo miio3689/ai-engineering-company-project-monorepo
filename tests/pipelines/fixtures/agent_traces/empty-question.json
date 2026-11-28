@@ -1,0 +1,24 @@
+{
+  "run_id": "b851f198-c705-4fd0-84ff-1ef333ab7ef1",
+  "question": "   ",
+  "started_at": "2026-11-28T23:15:23.795267+00:00",
+  "finished_at": "2026-11-28T23:15:23.806533+00:00",
+  "status": "rejected",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-28T23:15:23.796402+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "",
+        "error": "Escribe una pregunta de al menos 3 caracteres."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": null,
+  "error": "Escribe una pregunta de al menos 3 caracteres.",
+  "checkpoints": 3
+}

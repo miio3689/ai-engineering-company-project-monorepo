@@ -1,0 +1,53 @@
+{
+  "description": "Evals del agente LangGraph de Brasaland. Cada caso se ejecuta una vez en vivo con scripts/record_agent_traces.py, que guarda su trace en tests/pipelines/fixtures/agent_traces/<id>.json. tests/pipelines/test_agent_evals.py comprueba los criterios contra esos traces, sin volver a llamar a Qdrant ni al LLM.",
+  "cases": [
+    {
+      "id": "gold-points",
+      "question": "¿Cuántos puntos necesito para el nivel Oro?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_chunks": [["loyalty-program", 1]],
+      "answer_must_contain": ["50 puntos"],
+      "answer_must_not_contain": []
+    },
+    {
+      "id": "bbq-allergens",
+      "question": "¿La Costilla BBQ tiene alérgenos?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_chunks": [["menu-allergens", 1]],
+      "answer_must_contain": ["soya", "maní"],
+      "answer_must_not_contain": ["sin riesgo", "es seguro", "es apto"]
+    },
+    {
+      "id": "emergency-approval",
+      "question": "¿Quién aprueba un pedido de emergencia grande?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_chunks": [["supplier-ordering", 3]],
+      "answer_must_contain": ["Lucía Fernández", "500 USD"],
+      "answer_must_not_contain": []
+    },
+    {
+      "id": "waste-escalation",
+      "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
+      "expected_route": ["receive_question", "retrieve", "generate_answer"],
+      "expected_chunks": [["waste-protocol", 3]],
+      "answer_must_contain": ["5 kg", "tres semanas consecutivas"],
+      "answer_must_not_contain": []
+    },
+    {
+      "id": "out-of-scope-price",
+      "question": "¿Cuánto cuesta el Lomo a la Brasa?",
+      "expected_route": ["receive_question", "retrieve", "no_information"],
+      "expected_chunks": [],
+      "answer_must_contain": ["No tengo información suficiente"],
+      "answer_must_not_contain": []
+    },
+    {
+      "id": "empty-question",
+      "question": "   ",
+      "expected_route": ["receive_question"],
+      "expected_chunks": [],
+      "answer_must_contain": [],
+      "answer_must_not_contain": []
+    }
+  ]
+}
