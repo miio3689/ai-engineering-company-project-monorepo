@@ -1,0 +1,217 @@
+"""Brasaland knowledge base: retrieval and generation for the RAG (Hito 7).
+
+* ``retrieve(query, k, min_score)``  embeds the question with the same
+  ``embed()`` used to index, searches the k nearest chunks in Qdrant and keeps
+  only those with a cosine similarity >= min_score. It returns payload dicts,
+  never Qdrant SDK objects, and may return fewer than k chunks, or none.
+* ``generate_answer(question, context)``  builds the prompt and calls the
+  GENERATION model (chat), never the embedding model.
+* ``query(question)``  the only function external consumers call:
+  ``generate_answer(question, retrieve(question))``. The final answer is always
+  written by the model from the retrieved context; raw chunks are never returned.
+
+``retrieve`` and ``generate_answer`` are separate on purpose: the LangGraph
+agent of a later milestone calls them as two steps of its graph.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+from typing import Any
+
+from data.process import rag as knowledge
+
+logger = logging.getLogger("rag")
+
+# Cosine similarity floor, tuned on data/eval/test-queries.json (docs/rag/rag-design.md).
+DEFAULT_MIN_SCORE = float(os.getenv("RAG_MIN_SCORE", "0.40"))
+DEFAULT_K = 5
+
+SAFE_FALLBACK_ANSWER = (
+    "No puedo darte una respuesta segura con la información de los manuales. Revisa directamente "
+    "el manual correspondiente (en alérgenos, la Guía de Alérgenos del Menú) o consulta con Operaciones."
+)
+NO_INFORMATION_ANSWER = (
+    "No tengo información suficiente en los manuales oficiales de Brasaland para responder "
+    "eso con seguridad. Consúltalo con el equipo de Operaciones antes de responder al cliente."
+)
+
+SYSTEM_PROMPT = f"""Eres el asistente de conocimiento de Brasaland, una cadena de restaurantes \
+de carnes a la brasa con locales en Colombia y Florida. Te consultan los gerentes de local, que \
+luego responden a clientes, prospectos y empleados nuevos.
+
+Responde como lo haría un vendedor entrenado de Brasaland: con seguridad, de forma cordial, clara \
+y directa, con los datos correctos y en frases que el gerente pueda repetir tal cual al cliente.
+
+Reglas obligatorias:
+1. Usa SOLO la información de los fragmentos de los manuales oficiales que recibes como contexto. \
+No uses conocimiento general ni supongas políticas, platos, precios o plazos que no estén ahí.
+2. Responde solo a lo que se pregunta. No añadas consejos, promesas, consecuencias, procesos ni \
+excepciones que no estén escritos en el contexto, y no deduzcas lo que no dice: si una regla aplica \
+"si supera" un límite, no afirmes qué pasa por debajo de él. Puedes añadir otro dato del contexto \
+solo si es directamente relevante para la pregunta. Mantén la redacción del manual: no reformules \
+una regla con palabras que cambien su sentido.
+3. Si el contexto está vacío o no responde a la pregunta, dilo explícitamente con esta idea: \
+"{NO_INFORMATION_ANSWER}" No inventes nada, ni siquiera parcialmente.
+4. Cifras (porcentajes, montos, kg, puntos, días, horas): úsalas solo si aparecen en el contexto y \
+cópialas exactamente como están escritas. Mantén los montos en COP y USD tal como aparecen; nunca \
+conviertas monedas ni calcules equivalencias.
+5. Alérgenos: nunca digas que un plato es "sin riesgo", "seguro" o "apto" para una persona \
+alérgica. Sigue literalmente la redacción de la Guía de Alérgenos del Menú, incluidas las trazas \
+posibles; no añadas ingredientes, alérgenos ni explicaciones de causa que la guía no escriba, y recuerda que nunca se garantiza "cero riesgo de contaminación cruzada" cuando el \
+cliente tenga una alergia.
+6. Responde en español, en 2 a 5 frases o una lista corta. No menciones "el contexto" ni \
+"los fragmentos"; si ayuda, nombra el manual de origen (por ejemplo, "según el Protocolo de \
+Control de Desperdicio")."""
+
+
+# --------------------------------------------------------------- retrieve
+
+def retrieve(
+    query: str,
+    *,
+    k: int = DEFAULT_K,
+    min_score: float = DEFAULT_MIN_SCORE,
+    client: Any = None,
+) -> list[dict[str, Any]]:
+    """Payloads of the (at most k) chunks most similar to `query` scoring >= min_score.
+
+    Each dict is the Qdrant payload of the chunk (company, source_document,
+    section, language, chunk_index, text...) plus its similarity ``score``.
+    """
+    query = knowledge.normalize(query)
+    if not query:
+        raise ValueError("La pregunta está vacía.")
+    if k < 1:
+        raise ValueError("k debe ser al menos 1.")
+
+    client = client or knowledge.qdrant_client()
+    hits = client.query_points(
+        knowledge.COLLECTION, query=knowledge.embed(query), limit=k, with_payload=True
+    ).points
+    results = [{**dict(hit.payload or {}), "score": float(hit.score)} for hit in hits if hit.score >= min_score]
+    # Server-side trace only: sources and scores never reach the API client.
+    logger.info(
+        "retrieve k=%d min_score=%.2f kept=%d/%d %s",
+        k,
+        min_score,
+        len(results),
+        len(hits),
+        [(hit.payload or {}).get("source_document", "?") + f"#{(hit.payload or {}).get('chunk_index')}:{hit.score:.3f}" for hit in hits],
+    )
+    return results
+
+
+# --------------------------------------------------------------- generate
+
+def build_messages(question: str, context: list[dict[str, Any]]) -> list[dict[str, str]]:
+    """Chat messages: the system rules plus the question and the retrieved chunks."""
+    if context:
+        blocks = "\n\n".join(
+            f"[{number}] Manual: {chunk.get('document_title', chunk.get('source_document', ''))} "
+            f"· Sección: {chunk.get('section', '')}\n{chunk.get('text', '')}"
+            for number, chunk in enumerate(context, start=1)
+        )
+    else:
+        blocks = "(No se encontró ningún fragmento relevante en los manuales oficiales.)"
+    user = f"Contexto de los manuales oficiales de Brasaland:\n\n{blocks}\n\nPregunta del gerente: {question.strip()}"
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
+
+
+def _chat(messages: list[dict[str, str]]) -> str:
+    """One call to the generation (chat) model of the 4Geeks gateway."""
+    response = knowledge.llm_client().chat.completions.create(
+        model=knowledge.llm_settings().generation_model,
+        messages=messages,
+        temperature=0,  # factual answers: no creativity
+    )
+    return response.choices[0].message.content or ""
+
+
+def generate_answer(question: str, context: list[dict[str, Any]]) -> str:
+    """Answer written by the generation model from `context` only (may be empty).
+
+    Faithfulness guard: if the answer has a figure or an allergen claim that the
+    retrieved chunks do not support, the model is asked once to correct it. If
+    it still does not comply, a safe answer replaces it: an invented figure or
+    allergen is worse than no answer.
+    """
+    messages = build_messages(question, context)
+    answer = _chat(messages).strip()
+    if not answer:
+        raise RuntimeError("El modelo de generación devolvió una respuesta vacía.")
+
+    problems = faithfulness_problems(answer, context)
+    if not problems:
+        return answer
+    logger.warning("generate_answer unsupported claims, asking for a correction: %s", problems)
+    correction = (
+        "Tu respuesta incluye datos que los manuales no dicen: "
+        + "; ".join(problems)
+        + ". Elimina esas afirmaciones y vuelve a responder la pregunta con lo que el contexto sí "
+        "dice, copiando su redacción. No digas que no tienes información si el contexto responde."
+    )
+    retried = _chat([*messages, {"role": "assistant", "content": answer}, {"role": "user", "content": correction}]).strip()
+    if retried and not faithfulness_problems(retried, context):
+        return retried
+    logger.warning("generate_answer still unsupported after the correction: returning the safe answer")
+    return SAFE_FALLBACK_ANSWER
+
+
+# ------------------------------------------------------------------ query
+
+def query(question: str) -> str:
+    """Single entry point for external consumers: retrieve, then generate."""
+    return generate_answer(question, retrieve(question))
+
+
+# ------------------------------------------------------------ faithfulness
+
+NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def unsupported_numbers(answer: str, context: list[dict[str, Any]]) -> list[str]:
+    """Numbers of `answer` that do not appear in the retrieved chunks.
+
+    The faithfulness KPI of the BRIEFING: a generated answer must not contain
+    any figure (percentage, amount, kg...) that is not in its context.
+    """
+    available = {number for chunk in context for number in NUMBER.findall(chunk.get("text", ""))}
+    return [number for number in NUMBER.findall(answer) if number not in available]
+
+
+# Allergen vocabulary of brasaland-menu-allergens.es.md.
+ALLERGENS = ("gluten", "lácteo", "soya", "maní", "frutos secos", "anacardo", "huevo", "sulfito", "queso feta")
+CONTAINS = re.compile(r"\bcont(?:iene|ienen|ener)\b", re.IGNORECASE)
+CLAUSE = re.compile(r"[.;:\n]|\bdebido a\b|\bporque\b|\bya que\b", re.IGNORECASE)
+
+
+def unsupported_allergen_claims(answer: str, context: list[dict[str, Any]]) -> list[str]:
+    """Allergens the answer says a dish "contiene" without a clause of the context saying so.
+
+    Catches invented allergen facts such as "la salsa importada contiene gluten"
+    when the guide only says there is no certified gluten-free version.
+    """
+    supported = {
+        allergen
+        for chunk in context
+        for clause in CLAUSE.split(chunk.get("text", "").lower())
+        if CONTAINS.search(clause)
+        for allergen in ALLERGENS
+        if allergen in clause
+    }
+    claims = []
+    for clause in CLAUSE.split(answer.lower()):
+        if not CONTAINS.search(clause) or re.search(r"\b(no|sin)\b[^,]*\bcont", clause):
+            continue
+        claims += [allergen for allergen in ALLERGENS if allergen in clause and allergen not in supported]
+    return claims
+
+
+def faithfulness_problems(answer: str, context: list[dict[str, Any]]) -> list[str]:
+    """Human-readable list of the unsupported figures and allergen claims of `answer`."""
+    problems = [f"la cifra {number}" for number in unsupported_numbers(answer, context)]
+    problems += [f"que algo contiene {allergen}" for allergen in unsupported_allergen_claims(answer, context)]
+    return problems

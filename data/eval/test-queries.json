@@ -1,0 +1,144 @@
+{
+  "description": "Preguntas de prueba del RAG de Brasaland (Hito 7). Cada pregunta indica el chunk fuente esperado (source_document + chunk_index de data/process/rag.py), una frase que ese chunk debe contener y la respuesta esperada. Recall@3 = porcentaje de preguntas con el chunk esperado entre los 3 primeros resultados. out_of_scope son preguntas que los manuales no responden: sirven para afinar min_score.",
+  "collection": "brasaland_knowledge",
+  "recall_at": 3,
+  "target_recall": 0.8,
+  "queries": [
+    {
+      "id": "loyalty-gold-points",
+      "question": "¿Cuántos puntos necesito para el nivel Oro?",
+      "expected_source_document": "loyalty-program",
+      "expected_chunk_index": 1,
+      "expected_text_contains": "Oro (50+ puntos)",
+      "expected_answer": "El nivel Oro empieza en 50 puntos y da un 15% de descuento permanente y acceso anticipado al menú de temporada."
+    },
+    {
+      "id": "loyalty-earn-rate",
+      "question": "¿Cuánto tiene que gastar un cliente para ganar un Brasa Point?",
+      "expected_source_document": "loyalty-program",
+      "expected_chunk_index": 0,
+      "expected_text_contains": "10.000 COP",
+      "expected_answer": "1 punto por cada 10.000 COP (o 10 USD en Florida)."
+    },
+    {
+      "id": "loyalty-redeem",
+      "question": "¿Desde cuántos puntos se pueden redimir y cuánto descuento dan?",
+      "expected_source_document": "loyalty-program",
+      "expected_chunk_index": 2,
+      "expected_text_contains": "desde 15 puntos",
+      "expected_answer": "Desde 15 puntos, en incrementos de 5; cada 5 puntos equivalen a 20.000 COP (20 USD) y no se combinan con otras promociones del mes."
+    },
+    {
+      "id": "loyalty-share-account",
+      "question": "¿Un cliente puede compartir su cuenta de puntos con un familiar?",
+      "expected_source_document": "loyalty-program",
+      "expected_chunk_index": 4,
+      "expected_text_contains": "individual y no transferible",
+      "expected_answer": "No, cada cuenta de Brasa Points es individual y no transferible entre personas."
+    },
+    {
+      "id": "allergens-bbq-ribs",
+      "question": "¿La Costilla BBQ tiene alérgenos?",
+      "expected_source_document": "menu-allergens",
+      "expected_chunk_index": 1,
+      "expected_text_contains": "Costillas BBQ Brasaland",
+      "expected_answer": "Contiene soya (salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada."
+    },
+    {
+      "id": "allergens-bbq-gluten-free",
+      "question": "¿Hay una versión sin gluten de la Costilla BBQ?",
+      "expected_source_document": "menu-allergens",
+      "expected_chunk_index": 3,
+      "expected_text_contains": "No existe versión sin gluten certificada",
+      "expected_answer": "No existe versión sin gluten certificada de la Costilla BBQ por la salsa importada."
+    },
+    {
+      "id": "allergens-severe-protocol",
+      "question": "¿Qué hacemos si un cliente tiene una alergia severa?",
+      "expected_source_document": "menu-allergens",
+      "expected_chunk_index": 2,
+      "expected_text_contains": "cero riesgo de contaminación cruzada",
+      "expected_answer": "El mesero avisa a cocina antes de preparar, cocina usa utensilios y superficie limpios y separados, y se comunica que nunca se garantiza cero riesgo de contaminación cruzada."
+    },
+    {
+      "id": "allergens-tropical-salad",
+      "question": "¿Qué alérgenos tiene la Ensalada Tropical?",
+      "expected_source_document": "menu-allergens",
+      "expected_chunk_index": 1,
+      "expected_text_contains": "Ensalada Tropical",
+      "expected_answer": "Contiene frutos secos (anacardo) y lácteos (queso feta)."
+    },
+    {
+      "id": "waste-protein-note",
+      "question": "¿Cuándo hay que escribir una nota explicativa por desperdicio de carne en un turno?",
+      "expected_source_document": "waste-protocol",
+      "expected_chunk_index": 1,
+      "expected_text_contains": "superior a 2 kg",
+      "expected_answer": "Cuando el desperdicio de proteína cárnica supera 2 kg en un solo turno."
+    },
+    {
+      "id": "waste-escalation",
+      "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
+      "expected_source_document": "waste-protocol",
+      "expected_chunk_index": 3,
+      "expected_text_contains": "superior a 5 kg",
+      "expected_answer": "Desperdicio de proteína premium (lomo, costilla) superior a 5 kg en una semana en un mismo local, o tres semanas consecutivas de merma no explicada."
+    },
+    {
+      "id": "waste-target",
+      "question": "¿Cuál es la meta de desperdicio mensual de un local?",
+      "expected_source_document": "waste-protocol",
+      "expected_chunk_index": 4,
+      "expected_text_contains": "por debajo del 4%",
+      "expected_answer": "Mantener el desperdicio total por debajo del 4% del costo de insumos mensual; por encima del 6% dos meses seguidos se entra a plan de mejora."
+    },
+    {
+      "id": "waste-categories",
+      "question": "¿En qué categorías se registra el desperdicio?",
+      "expected_source_document": "waste-protocol",
+      "expected_chunk_index": 0,
+      "expected_text_contains": "tres categorías",
+      "expected_answer": "Vencimiento, error de cocina y merma no explicada."
+    },
+    {
+      "id": "supplier-weekly-deadline",
+      "question": "¿Qué día y hasta qué hora se hace el pedido semanal a proveedores?",
+      "expected_source_document": "supplier-ordering",
+      "expected_chunk_index": 0,
+      "expected_text_contains": "lunes antes de las 10:00 a.m.",
+      "expected_answer": "Los lunes antes de las 10:00 a.m. (hora local), y lo genera el gerente de local."
+    },
+    {
+      "id": "supplier-vegetables-frequency",
+      "question": "¿Cada cuánto se piden vegetales y frutas y en cuánto llegan?",
+      "expected_source_document": "supplier-ordering",
+      "expected_chunk_index": 1,
+      "expected_text_contains": "Vegetales y frutas",
+      "expected_answer": "Dos veces por semana (lunes y jueves), con entrega en 24 horas."
+    },
+    {
+      "id": "supplier-emergency-surcharge",
+      "question": "¿Cuándo se genera un pedido de emergencia y qué recargo tiene?",
+      "expected_source_document": "supplier-ordering",
+      "expected_chunk_index": 2,
+      "expected_text_contains": "recargo del 8%",
+      "expected_answer": "Cuando el stock de proteínas principales caería por debajo de 3 días antes de la próxima entrega; tiene un recargo del 8% sobre el precio de lista."
+    },
+    {
+      "id": "supplier-emergency-approval",
+      "question": "¿Quién aprueba un pedido de emergencia grande?",
+      "expected_source_document": "supplier-ordering",
+      "expected_chunk_index": 3,
+      "expected_text_contains": "Lucía Fernández",
+      "expected_answer": "Lucía Fernández (Gerente de Compras), si supera 500 USD o el equivalente en COP."
+    }
+  ],
+  "out_of_scope": [
+    "¿Cuál es el horario de apertura del local de Miami?",
+    "¿Cuánto cuesta el Lomo a la Brasa?",
+    "¿Cuál es la contraseña del wifi del local?",
+    "¿Cuántas vacaciones tiene un empleado al año?",
+    "¿Quién ganó el último mundial de fútbol?",
+    "¿Cómo configuro la impresora de la cocina?"
+  ]
+}
