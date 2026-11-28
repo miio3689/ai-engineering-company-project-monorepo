@@ -16,6 +16,7 @@ services/api/.loadtest/
 
 # Salidas del pipeline de reporting
 data/eval/*.json
+!data/eval/test-queries.json
 data/eval/*.log
 
 # Copias nocturnas de telemetry_events (pueden contener ids de usuario y sesión)
