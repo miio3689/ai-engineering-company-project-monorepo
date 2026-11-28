@@ -513,3 +513,14 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Métrica principal: RMSE, porque el coste de los errores grandes (merma o falta de insumos en diciembre y enero) crece más que en proporción a su tamaño.
 - Reporte en `data/eval/evaluation_report.md`. 9 tests en `tests/pipelines/test_model_evaluation.py`, entre ellos el del orden cronológico de los folds.
 - CI: `.github/workflows/python-tests.yml` ejecuta `pytest tests` con `uv sync --locked` en cada PR y push a `main`. Validado localmente en un contenedor Linux limpio: 74 tests pasan.
+
+## RAG y Base de Conocimiento (Hito 7)
+
+- Corpus: los 4 manuales del BRIEFING (`brasaland-*.es.md`) en `docs/company-knowledge-base/`.
+- `data/process/rag.py`: `setup()` (chunking por párrafo semántico, 18 chunks, colección Qdrant `brasaland_knowledge`, limpiar y recargar con IDs uuid5 deterministas) y `embed()` (modelo de embeddings de 4Geeks `pplx-embed-v1-0.6b`, 1024 dimensiones, coseno).
+- `data/pipelines/rag.py`: `retrieve()` (top-5, `min_score` 0,40), `generate_answer()` (`deepseek-v4-flash`, voz de vendedor entrenado para gerentes de local, salvaguarda de cifras y alérgenos sin respaldo) y `query()` = `retrieve()` + `generate_answer()`.
+- `POST /knowledge/query` (`services/api/routes/knowledge.py`) devuelve solo `{answer}`. Página `/knowledge` en el backoffice con estados de carga y error.
+- Qdrant `v1.20.2` en `docker-compose.yml`. Variables `LLM_*`, `QDRANT_URL` y `RAG_MIN_SCORE` en `.env.example`.
+- Eval (`data/eval/test-queries.json`, 16 preguntas de los 4 manuales y 6 fuera de alcance): Recall@3 100 %, MRR 0,94, 0 cifras sin respaldo, y las 6 fuera de alcance responden que no hay información.
+- Tests: 23 en `tests/pipelines/test_rag.py` (stub de Qdrant y Qdrant en memoria, LLM simulado) y 5 en `uis/backoffice/tests/knowledge.test.mjs`.
+- Diseño: `docs/rag/rag-design.md`.
