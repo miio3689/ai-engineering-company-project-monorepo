@@ -1,18 +1,46 @@
 {
-  "run_id": "101fbb8b-97cb-4e5e-8abb-10c8bfc6db45",
+  "run_id": "5aeb71a7-9adc-450f-8ed7-4bc6cbe86dfd",
   "question": "¿La Costilla BBQ tiene alérgenos?",
-  "started_at": "2026-11-29T01:07:34.283471+00:00",
-  "finished_at": "2026-11-29T01:07:38.709072+00:00",
+  "started_at": "2026-11-29T19:49:42.354598+00:00",
+  "finished_at": "2026-11-29T19:49:46.255562+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:49:42.355917+00:00",
+      "duration_ms": 1.1,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:07:34.284645+00:00",
-      "duration_ms": 0.3,
+      "started_at": "2026-11-29T19:49:42.357376+00:00",
+      "duration_ms": 0.4,
       "output": {
         "question": "¿La Costilla BBQ tiene alérgenos?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:49:42.358100+00:00",
+      "duration_ms": 1.8,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:07:34.285285+00:00",
-      "duration_ms": 2089.6,
+      "started_at": "2026-11-29T19:49:42.360153+00:00",
+      "duration_ms": 912.0,
       "output": {
         "plan": {
           "sources": [
@@ -32,6 +60,7 @@
           "ticket_id": null,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -41,10 +70,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "retrieve",
-      "started_at": "2026-11-29T01:07:36.375146+00:00",
-      "duration_ms": 391.1,
+      "started_at": "2026-11-29T19:49:43.272362+00:00",
+      "duration_ms": 310.8,
       "output": {
         "context": [
           {
@@ -69,21 +98,27 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "generate_answer",
-      "started_at": "2026-11-29T01:07:36.766448+00:00",
-      "duration_ms": 1927.9,
+      "started_at": "2026-11-29T19:49:43.583409+00:00",
+      "duration_ms": 2656.9,
       "output": {
-        "answer": "Sí, la Costilla BBQ contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, es importante que sepas que no existe una versión sin gluten certificada de este plato debido a la salsa importada."
+        "answer": "Sí, la Costilla BBQ contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada debido a la salsa importada. Siempre recomendamos informar esto al cliente que pregunte.",
+        "memory_proposal": null
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Sí, la Costilla BBQ contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, es importante que sepas que no existe una versión sin gluten certificada de este plato debido a la salsa importada.",
+  "answer": "Sí, la Costilla BBQ contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada debido a la salsa importada. Siempre recomendamos informar esto al cliente que pregunte.",
   "error": null,
-  "checkpoints": 6,
+  "checkpoints": 8,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "rag",
       "node": "retrieve",

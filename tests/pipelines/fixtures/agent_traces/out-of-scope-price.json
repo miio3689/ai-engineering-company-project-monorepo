@@ -1,18 +1,46 @@
 {
-  "run_id": "b08bcf1a-33f2-421a-a2b8-e9665c83b921",
+  "run_id": "42195b29-a758-4ef4-8120-158617956d68",
   "question": "¿Cuánto cuesta el Lomo a la Brasa?",
-  "started_at": "2026-11-29T01:07:45.746116+00:00",
-  "finished_at": "2026-11-29T01:07:46.735560+00:00",
+  "started_at": "2026-11-29T19:49:51.966742+00:00",
+  "finished_at": "2026-11-29T19:49:54.134837+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:49:51.968085+00:00",
+      "duration_ms": 0.9,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:07:45.747234+00:00",
+      "started_at": "2026-11-29T19:49:51.969283+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Cuánto cuesta el Lomo a la Brasa?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:49:51.969822+00:00",
+      "duration_ms": 1.7,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:07:45.747763+00:00",
-      "duration_ms": 656.9,
+      "started_at": "2026-11-29T19:49:51.971803+00:00",
+      "duration_ms": 1821.8,
       "output": {
         "plan": {
           "sources": [
@@ -32,6 +60,7 @@
           "ticket_id": null,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -41,10 +70,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "retrieve",
-      "started_at": "2026-11-29T01:07:46.404886+00:00",
-      "duration_ms": 311.7,
+      "started_at": "2026-11-29T19:49:53.793807+00:00",
+      "duration_ms": 322.3,
       "output": {
         "context": []
       },
@@ -54,9 +83,9 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "no_information",
-      "started_at": "2026-11-29T01:07:46.716813+00:00",
+      "started_at": "2026-11-29T19:49:54.116313+00:00",
       "duration_ms": 0.1,
       "output": {
         "answer": "No tengo información suficiente en los manuales oficiales de Brasaland para responder eso con seguridad. Consúltalo con el equipo de Operaciones antes de responder al cliente."
@@ -67,8 +96,13 @@
   ],
   "answer": "No tengo información suficiente en los manuales oficiales de Brasaland para responder eso con seguridad. Consúltalo con el equipo de Operaciones antes de responder al cliente.",
   "error": null,
-  "checkpoints": 6,
+  "checkpoints": 8,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "rag",
       "node": "retrieve",

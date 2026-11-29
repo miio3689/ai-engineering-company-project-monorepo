@@ -1,14 +1,29 @@
 {
-  "run_id": "93628a03-2a7a-4cbd-ab67-da3eb1735b4a",
+  "run_id": "3493d3d0-8ae4-4943-9808-64ac367c4503",
   "question": "   ",
-  "started_at": "2026-11-29T01:08:08.910321+00:00",
-  "finished_at": "2026-11-29T01:08:08.921564+00:00",
+  "started_at": "2026-11-29T19:50:22.771301+00:00",
+  "finished_at": "2026-11-29T19:50:22.787398+00:00",
   "status": "rejected",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:50:22.772662+00:00",
+      "duration_ms": 0.9,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:08:08.911519+00:00",
+      "started_at": "2026-11-29T19:50:22.773899+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "",
@@ -20,6 +35,6 @@
   ],
   "answer": null,
   "error": "Escribe una pregunta de al menos 3 caracteres.",
-  "checkpoints": 3,
+  "checkpoints": 4,
   "sources_used": []
 }
