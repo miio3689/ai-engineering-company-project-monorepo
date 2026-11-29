@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
+from services.agent.guardrails.events import guard_events
 from services.agent.runner import AgentRunError, run_agent
 from services.api.auth_security import get_current_user
 from services.api.models import UserResponse
@@ -61,3 +62,17 @@ def ask_agent(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, run.error)
     return AgentAnswer(answer=run.answer or "", run_id=run.run_id, conversation_id=run.conversation_id,
                        memory_pending=run.memory_pending)
+
+
+@router.get("/guardrails/summary")
+def guardrails_summary(
+    since: str | None = Query(default=None, description="ISO 8601: solo eventos desde este momento (una sesión de pruebas)."),
+    conversation_id: str | None = Query(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$"),
+    _current_user: UserResponse = Depends(get_current_user),
+) -> dict:
+    """How many times each guardrail blocked, redirected or sanitised, by failure type."""
+    try:
+        return guard_events().summary(since=since, conversation_id=conversation_id)
+    except Exception as exc:  # Redis down
+        logger.error("Guardrail summary unavailable (type: %s).", type(exc).__name__)
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "El resumen de guardrails no está disponible.") from exc
