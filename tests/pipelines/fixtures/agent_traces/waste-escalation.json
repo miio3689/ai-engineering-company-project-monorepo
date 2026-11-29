@@ -1,15 +1,15 @@
 {
-  "run_id": "c0ac2ebf-b2ea-410f-bfe7-d5dc4ccee3ba",
+  "run_id": "871f0c0e-e41e-444d-baad-2880f1174a6d",
   "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
-  "started_at": "2026-11-29T19:49:48.738265+00:00",
-  "finished_at": "2026-11-29T19:49:51.965871+00:00",
+  "started_at": "2026-11-29T21:41:44.599345+00:00",
+  "finished_at": "2026-11-29T21:41:48.332824+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:49:48.739632+00:00",
-      "duration_ms": 0.9,
+      "started_at": "2026-11-29T21:41:44.600618+00:00",
+      "duration_ms": 1.0,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:49:48.740831+00:00",
+      "started_at": "2026-11-29T21:41:44.601868+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:41:44.602455+00:00",
+      "duration_ms": 0.8,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,10 +51,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:49:48.741391+00:00",
-      "duration_ms": 1.6,
+      "started_at": "2026-11-29T21:41:44.603788+00:00",
+      "duration_ms": 1.9,
       "output": {
         "memories": []
       },
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:49:48.743304+00:00",
-      "duration_ms": 2176.5,
+      "started_at": "2026-11-29T21:41:44.605977+00:00",
+      "duration_ms": 2691.9,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "retrieve",
-      "started_at": "2026-11-29T19:49:50.920029+00:00",
-      "duration_ms": 319.2,
+      "started_at": "2026-11-29T21:41:47.298146+00:00",
+      "duration_ms": 298.8,
       "output": {
         "context": [
           {
@@ -91,13 +108,27 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T19:49:51.239472+00:00",
-      "duration_ms": 711.9,
+      "started_at": "2026-11-29T21:41:47.597178+00:00",
+      "duration_ms": 716.2,
       "output": {
         "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: desperdicio de proteína cárnica premium (lomo, costilla) superior a 5 kg en una semana en un mismo local, y tres semanas consecutivas de merma no explicada en el mismo local.",
         "memory_proposal": null
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:41:48.313682+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: desperdicio de proteína cárnica premium (lomo, costilla) superior a 5 kg en una semana en un mismo local, y tres semanas consecutivas de merma no explicada en el mismo local.",
+        "output_findings": []
       },
       "next": [],
       "error": null
@@ -105,7 +136,7 @@
   ],
   "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: desperdicio de proteína cárnica premium (lomo, costilla) superior a 5 kg en una semana en un mismo local, y tres semanas consecutivas de merma no explicada en el mismo local.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

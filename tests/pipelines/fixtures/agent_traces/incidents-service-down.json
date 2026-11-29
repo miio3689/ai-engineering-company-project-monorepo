@@ -1,15 +1,15 @@
 {
-  "run_id": "69c2fcc5-9ce3-42fb-af9b-933af67c65d8",
+  "run_id": "ce8d7a34-4b23-4148-b3cc-fa585afd87e6",
   "question": "¿En qué estado está el ticket 3?",
-  "started_at": "2026-11-29T19:50:04.940565+00:00",
-  "finished_at": "2026-11-29T19:50:09.339973+00:00",
+  "started_at": "2026-11-29T21:42:00.601117+00:00",
+  "finished_at": "2026-11-29T21:42:03.451599+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:50:04.942068+00:00",
-      "duration_ms": 1.2,
+      "started_at": "2026-11-29T21:42:00.602379+00:00",
+      "duration_ms": 1.0,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:50:04.943647+00:00",
-      "duration_ms": 0.4,
+      "started_at": "2026-11-29T21:42:00.603645+00:00",
+      "duration_ms": 0.3,
       "output": {
         "question": "¿En qué estado está el ticket 3?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:42:00.604305+00:00",
+      "duration_ms": 0.7,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,9 +51,9 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:50:04.944247+00:00",
+      "started_at": "2026-11-29T21:42:00.605278+00:00",
       "duration_ms": 2.0,
       "output": {
         "memories": []
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:50:04.946525+00:00",
-      "duration_ms": 2318.4,
+      "started_at": "2026-11-29T21:42:00.607677+00:00",
+      "duration_ms": 759.4,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T19:50:07.265163+00:00",
-      "duration_ms": 2055.6,
+      "started_at": "2026-11-29T21:42:01.367327+00:00",
+      "duration_ms": 2059.5,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -97,12 +114,26 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "tool_fallback",
-      "started_at": "2026-11-29T19:50:09.320992+00:00",
-      "duration_ms": 0.1,
+      "started_at": "2026-11-29T21:42:03.427126+00:00",
+      "duration_ms": 0.2,
       "output": {
         "answer": "No pude confirmar el estado de la incidencia #3 ahora mismo: el gestor de incidencias no respondió. Inténtalo de nuevo en unos minutos o consúltalo directamente en el gestor."
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:42:03.427491+00:00",
+      "duration_ms": 0.2,
+      "output": {
+        "answer": "No pude confirmar el estado de la incidencia #3 ahora mismo: el gestor de incidencias no respondió. Inténtalo de nuevo en unos minutos o consúltalo directamente en el gestor.",
+        "output_findings": []
       },
       "next": [],
       "error": null
@@ -110,7 +141,7 @@
   ],
   "answer": "No pude confirmar el estado de la incidencia #3 ahora mismo: el gestor de incidencias no respondió. Inténtalo de nuevo en unos minutos o consúltalo directamente en el gestor.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

@@ -1,15 +1,15 @@
 {
-  "run_id": "5aeb71a7-9adc-450f-8ed7-4bc6cbe86dfd",
+  "run_id": "dd43fac4-755c-4f9b-9a33-b68cf8ec2490",
   "question": "¿La Costilla BBQ tiene alérgenos?",
-  "started_at": "2026-11-29T19:49:42.354598+00:00",
-  "finished_at": "2026-11-29T19:49:46.255562+00:00",
+  "started_at": "2026-11-29T21:41:35.963055+00:00",
+  "finished_at": "2026-11-29T21:41:40.804523+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:49:42.355917+00:00",
-      "duration_ms": 1.1,
+      "started_at": "2026-11-29T21:41:35.965118+00:00",
+      "duration_ms": 1.2,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:49:42.357376+00:00",
-      "duration_ms": 0.4,
+      "started_at": "2026-11-29T21:41:35.966450+00:00",
+      "duration_ms": 0.3,
       "output": {
         "question": "¿La Costilla BBQ tiene alérgenos?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:41:35.967102+00:00",
+      "duration_ms": 0.8,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,9 +51,9 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:49:42.358100+00:00",
+      "started_at": "2026-11-29T21:41:35.968172+00:00",
       "duration_ms": 1.8,
       "output": {
         "memories": []
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:49:42.360153+00:00",
-      "duration_ms": 912.0,
+      "started_at": "2026-11-29T21:41:35.970382+00:00",
+      "duration_ms": 2334.6,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "retrieve",
-      "started_at": "2026-11-29T19:49:43.272362+00:00",
-      "duration_ms": 310.8,
+      "started_at": "2026-11-29T21:41:38.305213+00:00",
+      "duration_ms": 309.3,
       "output": {
         "context": [
           {
@@ -98,21 +115,35 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T19:49:43.583409+00:00",
-      "duration_ms": 2656.9,
+      "started_at": "2026-11-29T21:41:38.614706+00:00",
+      "duration_ms": 2169.6,
       "output": {
-        "answer": "Sí, la Costilla BBQ contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada debido a la salsa importada. Siempre recomendamos informar esto al cliente que pregunte.",
+        "answer": "Según la Guía de Alérgenos del Menú, la Costilla BBQ Brasaland contiene soya (salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada de este plato debido a la salsa importada.",
         "memory_proposal": null
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:41:40.784492+00:00",
+      "duration_ms": 0.2,
+      "output": {
+        "answer": "Según la Guía de Alérgenos del Menú, la Costilla BBQ Brasaland contiene soya (salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada de este plato debido a la salsa importada.",
+        "output_findings": []
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Sí, la Costilla BBQ contiene soya (presente en la salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada debido a la salsa importada. Siempre recomendamos informar esto al cliente que pregunte.",
+  "answer": "Según la Guía de Alérgenos del Menú, la Costilla BBQ Brasaland contiene soya (salsa) y puede contener trazas de maní en algunas líneas de producción de la salsa importada. Además, no existe una versión sin gluten certificada de este plato debido a la salsa importada.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

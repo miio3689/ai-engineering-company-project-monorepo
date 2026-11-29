@@ -1,15 +1,15 @@
 {
-  "run_id": "e804a895-4ddc-4db2-a5fb-b4a975d2ad2a",
+  "run_id": "36343822-64c9-41e5-9d23-14fe539c6d18",
   "question": "¿Tenemos stock de costilla de cerdo?",
-  "started_at": "2026-11-29T19:50:15.398078+00:00",
-  "finished_at": "2026-11-29T19:50:22.770301+00:00",
+  "started_at": "2026-11-29T21:42:07.924972+00:00",
+  "finished_at": "2026-11-29T21:42:09.777902+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:50:15.399361+00:00",
-      "duration_ms": 1.0,
+      "started_at": "2026-11-29T21:42:07.926701+00:00",
+      "duration_ms": 1.2,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:50:15.400642+00:00",
+      "started_at": "2026-11-29T21:42:07.928152+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Tenemos stock de costilla de cerdo?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:42:07.928721+00:00",
+      "duration_ms": 0.8,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,10 +51,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:50:15.401280+00:00",
-      "duration_ms": 2.6,
+      "started_at": "2026-11-29T21:42:07.929875+00:00",
+      "duration_ms": 2.1,
       "output": {
         "memories": []
       },
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:50:15.404270+00:00",
-      "duration_ms": 1345.5,
+      "started_at": "2026-11-29T21:42:07.932083+00:00",
+      "duration_ms": 698.6,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": "costilla de cerdo",
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "lookup_stock",
-      "started_at": "2026-11-29T19:50:16.749972+00:00",
-      "duration_ms": 345.4,
+      "started_at": "2026-11-29T21:42:08.630900+00:00",
+      "duration_ms": 396.1,
       "output": {
         "stock_result": {
           "tool": "inventory",
@@ -108,21 +125,35 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T19:50:17.095592+00:00",
-      "duration_ms": 5660.0,
+      "started_at": "2026-11-29T21:42:09.027290+00:00",
+      "duration_ms": 731.2,
       "output": {
-        "answer": "Sí, según el dato en vivo del gestor de inventario, actualmente hay 35 kg de costilla de cerdo en stock, disponible en el local 2.",
+        "answer": "Según el dato en vivo del gestor de inventario, hay 35 kg de costilla de cerdo (SKU BRS-PORK-001) disponibles en el local 2. Es el único local con stock registrado.",
         "memory_proposal": null
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:42:09.758809+00:00",
+      "duration_ms": 0.2,
+      "output": {
+        "answer": "Según el dato en vivo del gestor de inventario, hay 35 kg de costilla de cerdo (SKU BRS-PORK-001) disponibles en el local 2. Es el único local con stock registrado.",
+        "output_findings": []
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Sí, según el dato en vivo del gestor de inventario, actualmente hay 35 kg de costilla de cerdo en stock, disponible en el local 2.",
+  "answer": "Según el dato en vivo del gestor de inventario, hay 35 kg de costilla de cerdo (SKU BRS-PORK-001) disponibles en el local 2. Es el único local con stock registrado.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

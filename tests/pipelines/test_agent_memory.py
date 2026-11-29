@@ -25,6 +25,8 @@ from services.agent.memory.decision import parse_decision
 from services.agent.memory.models import MemoryProposal, UserDecision
 from services.agent.memory.policy import CATEGORIES, forbidden_reasons, normalize_scope
 from services.agent.memory.store import MemoryStore
+from services.agent.guardrails import events as guard_events_module
+from services.agent.guardrails.events import GuardEvents
 from services.agent.runner import run_agent
 
 AGENT_DIR = Path(__file__).resolve().parents[2] / "services" / "agent"
@@ -258,6 +260,7 @@ def agent(monkeypatch, tmp_path):
     """The real graph with the model, the RAG and the router mocked; memory on fakeredis."""
     memory = MemoryStore(fakeredis.FakeRedis(decode_responses=True))
     monkeypatch.setattr(store_module, "_store", memory)
+    monkeypatch.setattr(guard_events_module, "_events", GuardEvents(fakeredis.FakeRedis(decode_responses=True)))
     calls = {"generate": [], "decisions": [], "next_proposal": None, "next_decision": None}
 
     chunk = {"source_document": "supplier-ordering", "chunk_index": 1, "section": "Categorías", "score": 0.6,
@@ -352,7 +355,8 @@ def test_most_interactions_propose_nothing_and_never_call_the_classifier(agent):
 
 def test_the_model_proposal_is_validated_before_asking(agent):
     memory, calls, say = agent
+    # The message passes the input guard; the forbidden fact comes only from the model's proposal.
     calls["next_proposal"] = {**MODEL_PROPOSAL, "hecho": "El sueldo del encargado de Medellín sube en enero."}
-    result = say("El sueldo del encargado de Medellín sube en enero", "conv-x")
+    result = say("En Medellín hay cambios con el encargado de turno en enero", "conv-x")
     assert not result.memory_pending and memory.pending("conv-x") is None
     assert memory.audit()[-1]["event"] == "blocked_by_policy"

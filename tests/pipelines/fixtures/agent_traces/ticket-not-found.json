@@ -1,15 +1,15 @@
 {
-  "run_id": "7410c757-37ab-48fe-b184-3a1748ec12a1",
+  "run_id": "16bb7074-a159-4c90-9da1-0675724bd7b0",
   "question": "¿En qué estado está el ticket 482?",
-  "started_at": "2026-11-29T19:50:03.479762+00:00",
-  "finished_at": "2026-11-29T19:50:04.939637+00:00",
+  "started_at": "2026-11-29T21:41:59.681864+00:00",
+  "finished_at": "2026-11-29T21:42:00.599885+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:50:03.481094+00:00",
-      "duration_ms": 0.9,
+      "started_at": "2026-11-29T21:41:59.683249+00:00",
+      "duration_ms": 1.2,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:50:03.482281+00:00",
-      "duration_ms": 0.4,
+      "started_at": "2026-11-29T21:41:59.684864+00:00",
+      "duration_ms": 0.5,
       "output": {
         "question": "¿En qué estado está el ticket 482?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:41:59.685536+00:00",
+      "duration_ms": 1.0,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,9 +51,9 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:50:03.482977+00:00",
+      "started_at": "2026-11-29T21:41:59.686815+00:00",
       "duration_ms": 1.6,
       "output": {
         "memories": []
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:50:03.484914+00:00",
-      "duration_ms": 1216.0,
+      "started_at": "2026-11-29T21:41:59.688716+00:00",
+      "duration_ms": 671.9,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T19:50:04.701137+00:00",
-      "duration_ms": 220.1,
+      "started_at": "2026-11-29T21:42:00.360941+00:00",
+      "duration_ms": 220.3,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -97,12 +114,26 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "tool_fallback",
-      "started_at": "2026-11-29T19:50:04.921441+00:00",
+      "started_at": "2026-11-29T21:42:00.581564+00:00",
       "duration_ms": 0.2,
       "output": {
         "answer": "No encontré la incidencia #482 en el gestor de incidencias. Revisa el número o consúltalo en el gestor."
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:42:00.581956+00:00",
+      "duration_ms": 0.2,
+      "output": {
+        "answer": "No encontré la incidencia #482 en el gestor de incidencias. Revisa el número o consúltalo en el gestor.",
+        "output_findings": []
       },
       "next": [],
       "error": null
@@ -110,7 +141,7 @@
   ],
   "answer": "No encontré la incidencia #482 en el gestor de incidencias. Revisa el número o consúltalo en el gestor.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

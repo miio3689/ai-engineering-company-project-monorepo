@@ -1,15 +1,15 @@
 {
-  "run_id": "33778d4e-0420-4231-9733-d3d6a223519d",
+  "run_id": "4f1b932c-83a3-4c8e-a5ab-086b1d789172",
   "question": "¿Qué incidencias hay abiertas ahora mismo?",
-  "started_at": "2026-11-29T19:49:58.868106+00:00",
-  "finished_at": "2026-11-29T19:50:03.478740+00:00",
+  "started_at": "2026-11-29T21:41:53.873594+00:00",
+  "finished_at": "2026-11-29T21:41:59.680746+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:49:58.869511+00:00",
-      "duration_ms": 0.9,
+      "started_at": "2026-11-29T21:41:53.875028+00:00",
+      "duration_ms": 1.0,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:49:58.870730+00:00",
+      "started_at": "2026-11-29T21:41:53.876313+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Qué incidencias hay abiertas ahora mismo?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:41:53.877002+00:00",
+      "duration_ms": 0.7,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,10 +51,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:49:58.871292+00:00",
-      "duration_ms": 1.9,
+      "started_at": "2026-11-29T21:41:53.877958+00:00",
+      "duration_ms": 2.1,
       "output": {
         "memories": []
       },
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:49:58.873556+00:00",
-      "duration_ms": 872.3,
+      "started_at": "2026-11-29T21:41:53.880276+00:00",
+      "duration_ms": 3266.4,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": "open",
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T19:49:59.746047+00:00",
-      "duration_ms": 193.3,
+      "started_at": "2026-11-29T21:41:57.146952+00:00",
+      "duration_ms": 188.6,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -186,21 +203,35 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T19:49:59.939567+00:00",
-      "duration_ms": 3524.5,
+      "started_at": "2026-11-29T21:41:57.335862+00:00",
+      "duration_ms": 2323.5,
       "output": {
-        "answer": "Actualmente, según el Gestor de Incidencias, hay 8 incidencias abiertas, todas categorizadas como 'Problema de insumos', con origen 'Cliente' y sede 'Central (Medellín / Miami)'. Fueron creadas entre el 23 y el 24 de noviembre de 2026. Ninguna ha sido resuelta aún. Si necesita más detalle sobre alguna en particular, con gusto le amplío.",
+        "answer": "Actualmente hay 8 incidencias abiertas en el sistema, todas categorizadas como 'Problema de insumos', con origen 'Cliente' y registradas en la sede Central (Medellín / Miami). Las más recientes se crearon el 24 de noviembre de 2026 y las más antiguas el 23 de noviembre de 2026.",
         "memory_proposal": null
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:41:59.659595+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "answer": "Actualmente hay 8 incidencias abiertas en el sistema, todas categorizadas como 'Problema de insumos', con origen 'Cliente' y registradas en la sede Central (Medellín / Miami). Las más recientes se crearon el 24 de noviembre de 2026 y las más antiguas el 23 de noviembre de 2026.",
+        "output_findings": []
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Actualmente, según el Gestor de Incidencias, hay 8 incidencias abiertas, todas categorizadas como 'Problema de insumos', con origen 'Cliente' y sede 'Central (Medellín / Miami)'. Fueron creadas entre el 23 y el 24 de noviembre de 2026. Ninguna ha sido resuelta aún. Si necesita más detalle sobre alguna en particular, con gusto le amplío.",
+  "answer": "Actualmente hay 8 incidencias abiertas en el sistema, todas categorizadas como 'Problema de insumos', con origen 'Cliente' y registradas en la sede Central (Medellín / Miami). Las más recientes se crearon el 24 de noviembre de 2026 y las más antiguas el 23 de noviembre de 2026.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",
