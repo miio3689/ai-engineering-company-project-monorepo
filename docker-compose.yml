@@ -35,6 +35,53 @@ services:
     networks:
       - brasaland
 
+  # OAuth 2.1 / OIDC provider of the MCP server: Keycloak realm "brasaland"
+  # (mcps/brasaland_mcp/keycloak/brasaland-realm.json), clients brasaland-agent / -ops / -partner.
+  # Client secrets and the admin bootstrap come from services/api/.env (never the repo).
+  # The issuer is fixed to http://localhost:8180 so tokens are valid wherever they are
+  # requested from; containers reach it as keycloak:8080 (backchannel).
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.7.5
+    command: ["start-dev", "--import-realm"]
+    env_file:
+      - path: ${MCP_ENV_FILE:-./services/api/.env}
+        required: false
+    environment:
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "8180:8080"
+    volumes:
+      - ./mcps/brasaland_mcp/keycloak:/opt/keycloak/data/import:ro
+    networks:
+      - brasaland
+
+  # MCP server (mcps/brasaland_mcp): company tools over Streamable HTTP + OAuth (MCP Auth).
+  mcp:
+    build:
+      context: ./mcps/brasaland_mcp
+      additional_contexts:
+        packages: ./packages
+    env_file:
+      - path: ${MCP_ENV_FILE:-./services/api/.env}
+        required: false
+    environment:
+      MCP_OAUTH_ISSUER: http://localhost:8180/realms/brasaland
+      MCP_OAUTH_JWKS_URI: http://keycloak:8080/realms/brasaland/protocol/openid-connect/certs
+      MCP_RESOURCE_URL: ${MCP_RESOURCE_URL:-http://localhost:8765/mcp}
+      MCP_API_BASE_URL: http://api:8000
+      MCP_AUDIT_LOG: /app/data/mcp_runs/audit.jsonl
+    depends_on:
+      - keycloak
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./mcps:/app/mcps
+      - ./data/mcp_runs:/app/data/mcp_runs
+    networks:
+      - brasaland
+
   api:
     build: *services-build
     ports:
@@ -46,6 +93,9 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
       # Inside the Compose network Qdrant is "qdrant", not localhost.
       QDRANT_URL: http://qdrant:6333
+      # The agent reaches the Incidents Manager only through the MCP server.
+      MCP_SERVER_URL: http://mcp:8765/mcp
+      AGENT_OAUTH_TOKEN_URL: http://keycloak:8080/realms/brasaland/protocol/openid-connect/token
     depends_on:
       redis:
         condition: service_healthy

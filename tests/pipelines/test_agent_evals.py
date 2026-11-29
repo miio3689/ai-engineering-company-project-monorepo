@@ -104,6 +104,18 @@ def test_stock_questions_are_answered_by_the_inventory_tool_not_by_the_rag(case_
     assert trace.step(nodes.PLAN).output["plan"]["sources"] == ["inventory"]
 
 
+def test_every_live_lookup_went_through_the_mcp_server():
+    """Since the MCP milestone the agent has one path to the incident/inventory managers: the MCP server."""
+    lookups = 0
+    for case in CASES:
+        for node, key in ((nodes.INCIDENTS, "incident_result"), (nodes.INVENTORY, "stock_result")):
+            step = trace_of(case).step(node)
+            if step:
+                lookups += 1
+                assert step.output[key]["via"].startswith("mcp:"), (case["id"], step.output[key].get("via"))
+    assert lookups >= 6
+
+
 def test_a_question_needing_both_uses_the_tool_then_the_rag():
     trace = trace_of(by_id("ticket-and-manual"))
     order = trace.node_order

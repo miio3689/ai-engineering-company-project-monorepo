@@ -1,8 +1,10 @@
-"""Tool: look up support tickets in the incident manager (live, read-only).
+"""Agent tool: look up support tickets THROUGH THE BRASALAND MCP SERVER.
 
-Reads GET /api/incidents/{id} (one ticket) or GET /api/incidents with filters
-(a list) of the incident manager built in an earlier milestone. Single
-responsibility: incidents only (inventory has its own tool).
+Since the MCP milestone the agent has a single path to the Incidents
+Manager: the MCP server's ``get_incident`` / ``list_incidents`` tools (see
+services/agent/mcp_client.py). The previous direct HTTP client was removed.
+The typed contract the graph uses (query in, result with a status out) is the
+same as before, so the routing between the RAG and the tools did not change.
 """
 
 from __future__ import annotations
@@ -12,13 +14,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from services.agent.tools.api_client import (
-    ReadOnlyApiClient,
-    ToolNotFound,
-    ToolTimeout,
-    ToolUnavailable,
-    api_client,
-)
+from services.agent.mcp_client import AgentMcpClient, McpCallError, mcp_client
 from services.api.shared_paths import ensure_shared_python_path
 
 ensure_shared_python_path()
@@ -36,6 +32,12 @@ from brasaland_shared.incidents import (  # noqa: E402
 
 MAX_LISTED = 10
 ToolStatus = Literal["found", "not_found", "timeout", "unavailable"]
+# MCP server / client error code -> status the graph understands.
+ERROR_STATUS: dict[str, ToolStatus] = {
+    "not_found": "not_found",
+    "upstream_timeout": "timeout",
+    "mcp_timeout": "timeout",
+}
 
 
 class IncidentQuery(BaseModel):
@@ -49,7 +51,7 @@ class IncidentQuery(BaseModel):
 
 
 class IncidentRecord(BaseModel):
-    """Output: the fields the incident API exposes."""
+    """Output: the fields the incident API (and the MCP tool) exposes."""
 
     id: int
     title: str
@@ -64,33 +66,38 @@ class IncidentRecord(BaseModel):
 
 class IncidentLookupResult(BaseModel):
     tool: Literal["incidents"] = "incidents"
+    via: str = ""  # MCP tool that answered, e.g. "mcp:get_incident" (shown in the trace)
     status: ToolStatus
     query: IncidentQuery
     incidents: list[IncidentRecord] = Field(default_factory=list)
-    total: int = 0  # matches before truncating the list to MAX_LISTED
-    detail: str | None = None  # why it failed (server-side trace only)
+    total: int = 0
+    detail: str | None = None  # error code/message of the MCP call (server-side trace only)
 
 
-def lookup_incidents(query: IncidentQuery, client: ReadOnlyApiClient | None = None) -> IncidentLookupResult:
-    """GET the incident manager. Never raises: failures come back as a status."""
-    client = client or api_client()
+def lookup_incidents(query: IncidentQuery, client: AgentMcpClient | None = None) -> IncidentLookupResult:
+    """Call the MCP server. Never raises: failures come back as a status."""
+    client = client or mcp_client()
+    if query.ticket_id is not None:
+        tool, arguments = "get_incident", {"ticket_id": query.ticket_id}
+    else:
+        tool = "list_incidents"
+        arguments = query.model_dump(mode="json", exclude={"ticket_id"}, exclude_none=True)
+    via = f"mcp:{tool}"
     try:
-        if query.ticket_id is not None:
-            records = [IncidentRecord.model_validate(client.get(f"/api/incidents/{query.ticket_id}"))]
-        else:
-            filters = query.model_dump(mode="json", exclude={"ticket_id"}, exclude_none=True)
-            records = [IncidentRecord.model_validate(item) for item in client.get("/api/incidents", params=filters)]
-    except ToolNotFound:
-        return IncidentLookupResult(status="not_found", query=query)
-    except ToolTimeout as exc:
-        return IncidentLookupResult(status="timeout", query=query, detail=str(exc))
-    except (ToolUnavailable, ValueError) as exc:  # ValueError: unexpected payload
-        return IncidentLookupResult(status="unavailable", query=query, detail=f"{type(exc).__name__}: {exc}")
+        data = client.call(tool, arguments)
+        records = [IncidentRecord.model_validate(data)] if tool == "get_incident" else [
+            IncidentRecord.model_validate(item) for item in data["incidents"]
+        ]
+    except McpCallError as exc:
+        status = ERROR_STATUS.get(exc.code, "unavailable")
+        return IncidentLookupResult(via=via, status=status, query=query, detail=f"{exc.code}: {exc.message}")
+    except (ValueError, KeyError, TypeError) as exc:
+        return IncidentLookupResult(via=via, status="unavailable", query=query, detail=f"respuesta inesperada: {exc}")
 
     if not records:
-        return IncidentLookupResult(status="not_found", query=query)
-    records.sort(key=lambda record: record.updated_at, reverse=True)
-    return IncidentLookupResult(status="found", query=query, incidents=records[:MAX_LISTED], total=len(records))
+        return IncidentLookupResult(via=via, status="not_found", query=query)
+    total = len(records) if tool == "get_incident" else int(data.get("total", len(records)))
+    return IncidentLookupResult(via=via, status="found", query=query, incidents=records[:MAX_LISTED], total=total)
 
 
 def incident_fact_text(result: IncidentLookupResult) -> str:

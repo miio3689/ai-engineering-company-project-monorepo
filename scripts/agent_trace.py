@@ -44,7 +44,7 @@ def show_run(run_id: str, as_json: bool) -> None:
         for key, value in step.output.items():
             if key in ("incident_result", "stock_result"):
                 items = value.get("incidents") or value.get("products") or []
-                print(f"        {value['tool']}: {value['status']} · consulta {value['query']} · {len(items)} resultados")
+                print(f"        {value['tool']} vía {value.get('via') or 'API directa (antes del hito MCP)'}: {value['status']} · consulta {value['query']} · {len(items)} resultados")
                 for item in items:
                     print(f"          {item}")
             elif key == "context":

@@ -1,0 +1,109 @@
+{
+  "realm": "brasaland",
+  "enabled": true,
+  "displayName": "Brasaland (servidor MCP)",
+  "accessTokenLifespan": 900,
+  "sslRequired": "none",
+  "clientScopes": [
+    {
+      "name": "incidents:read",
+      "description": "Consultar incidencias del Incidents Manager (estado, listado).",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    },
+    {
+      "name": "incidents:write",
+      "description": "Crear incidencias y cambiar su estado por el ciclo de vida (PATCH /api/incidents/{id}/status).",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    },
+    {
+      "name": "inventory:read",
+      "description": "Consultar el stock del gestor de inventario. No existe un scope de escritura de inventario.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "true" }
+    },
+    {
+      "name": "brasaland-mcp-audience",
+      "description": "Pone aud=brasaland-mcp: el token solo sirve para el servidor MCP de Brasaland.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "audience-brasaland-mcp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "brasaland-mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "name": "basic",
+      "description": "Claims básicos (sub, auth_time).",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "false", "display.on.consent.screen": "false" },
+      "protocolMappers": [
+        {
+          "name": "sub",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": { "access.token.claim": "true", "introspection.token.claim": "true" }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "brasaland-agent",
+      "name": "Agente de soporte (LangGraph)",
+      "description": "El agente solo LEE incidencias e inventario: mínimo privilegio.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${AGENT_OAUTH_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "brasaland-mcp-audience", "incidents:read", "inventory:read"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "brasaland-ops",
+      "name": "Operaciones (gestión de tickets)",
+      "description": "Cliente de operaciones: consulta y gestiona tickets, consulta inventario.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${OPS_OAUTH_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "brasaland-mcp-audience", "incidents:read", "incidents:write", "inventory:read"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "brasaland-partner",
+      "name": "Partner externo (solo inventario)",
+      "description": "Partner externo: solo puede consultar el inventario.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PARTNER_OAUTH_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": ["basic", "brasaland-mcp-audience", "inventory:read"],
+      "optionalClientScopes": []
+    }
+  ]
+}

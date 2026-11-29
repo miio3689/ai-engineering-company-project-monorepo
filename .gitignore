@@ -25,3 +25,6 @@ data/raw/*.csv.partial
 
 # Agent runs (LangGraph): local traces and checkpoints, regenerated on every run.
 data/agent_runs/
+
+# MCP server audit log (one JSON line per tool call).
+data/mcp_runs/
