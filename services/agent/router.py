@@ -35,17 +35,23 @@ Decide qué fuentes hacen falta para responder la pregunta. Fuentes disponibles:
 
 Usa varias fuentes solo si la pregunta pide varias cosas. Si no encaja en ninguna, usa "knowledge".
 Responde SOLO con un objeto JSON, sin texto adicional:
-{"sources": [...], "ticket_id": número o null, "incident_status": "open" | "in_progress" | "resolved" | "discarded" | null, "product": "nombre del producto" o null}
+{"sources": [...], "ticket_id": número o null, "incident_status": "open" | "in_progress" | "resolved" | "discarded" | null, "product": "nombre del producto" o null, "aporta_dato": true o false}
 - ticket_id: el número del ticket/incidencia si la pregunta lo menciona.
 - incident_status: solo si pide incidencias en un estado concreto.
-- product: el producto del que se pregunta el stock, tal como lo escribe el usuario."""
+- product: el producto del que se pregunta el stock, tal como lo escribe el usuario.
+- aporta_dato: true si el gerente CORRIGE o APORTA un dato operativo (horario, día de entrega, causa de una
+  alerta, una preferencia suya) en vez de solo preguntar; false si solo pregunta o pide algo."""
 
 
 class RoutePlan(BaseModel):
-    sources: list[Source] = Field(min_length=1)
+    # May be empty (a pure statement needs no source); consistent() then falls back to the manuals.
+    sources: list[Source] = Field(default_factory=list)
     ticket_id: int | None = Field(default=None, gt=0)
     incident_status: IncidentStatus | None = None
     product: str | None = Field(default=None, max_length=80)
+    # The manager is giving or correcting an operational fact (not only asking):
+    # the answer must reach the model so it can acknowledge it and evaluate memory.
+    aporta_dato: bool = False
     decided_by: Literal["model", "rules"] = "model"
 
     @field_validator("sources")

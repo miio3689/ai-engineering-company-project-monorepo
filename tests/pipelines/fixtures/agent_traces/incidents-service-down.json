@@ -1,18 +1,46 @@
 {
-  "run_id": "499c766b-10bb-4660-bc6d-1db40a7be2bf",
+  "run_id": "69c2fcc5-9ce3-42fb-af9b-933af67c65d8",
   "question": "¿En qué estado está el ticket 3?",
-  "started_at": "2026-11-29T01:07:57.301995+00:00",
-  "finished_at": "2026-11-29T01:08:01.580763+00:00",
+  "started_at": "2026-11-29T19:50:04.940565+00:00",
+  "finished_at": "2026-11-29T19:50:09.339973+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:50:04.942068+00:00",
+      "duration_ms": 1.2,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:07:57.303088+00:00",
-      "duration_ms": 0.3,
+      "started_at": "2026-11-29T19:50:04.943647+00:00",
+      "duration_ms": 0.4,
       "output": {
         "question": "¿En qué estado está el ticket 3?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:50:04.944247+00:00",
+      "duration_ms": 2.0,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:07:57.303644+00:00",
-      "duration_ms": 2174.9,
+      "started_at": "2026-11-29T19:50:04.946525+00:00",
+      "duration_ms": 2318.4,
       "output": {
         "plan": {
           "sources": [
@@ -32,6 +60,7 @@
           "ticket_id": 3,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -41,10 +70,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T01:07:59.478782+00:00",
-      "duration_ms": 2083.3,
+      "started_at": "2026-11-29T19:50:07.265163+00:00",
+      "duration_ms": 2055.6,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -68,9 +97,9 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "tool_fallback",
-      "started_at": "2026-11-29T01:08:01.562240+00:00",
+      "started_at": "2026-11-29T19:50:09.320992+00:00",
       "duration_ms": 0.1,
       "output": {
         "answer": "No pude confirmar el estado de la incidencia #3 ahora mismo: el gestor de incidencias no respondió. Inténtalo de nuevo en unos minutos o consúltalo directamente en el gestor."
@@ -81,8 +110,13 @@
   ],
   "answer": "No pude confirmar el estado de la incidencia #3 ahora mismo: el gestor de incidencias no respondió. Inténtalo de nuevo en unos minutos o consúltalo directamente en el gestor.",
   "error": null,
-  "checkpoints": 6,
+  "checkpoints": 8,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "incidents_tool",
       "node": "lookup_incidents",

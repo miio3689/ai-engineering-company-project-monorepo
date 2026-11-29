@@ -1,18 +1,46 @@
 {
-  "run_id": "b39d3b78-649c-45cd-8153-9b94300724c2",
+  "run_id": "84265861-db13-415c-9e72-dc3f9f20fa63",
   "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
-  "started_at": "2026-11-29T01:08:01.581509+00:00",
-  "finished_at": "2026-11-29T01:08:03.744306+00:00",
+  "started_at": "2026-11-29T19:50:09.340713+00:00",
+  "finished_at": "2026-11-29T19:50:15.397220+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:50:09.341890+00:00",
+      "duration_ms": 1.1,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:08:01.582659+00:00",
-      "duration_ms": 0.3,
+      "started_at": "2026-11-29T19:50:09.343303+00:00",
+      "duration_ms": 0.4,
       "output": {
         "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:50:09.343840+00:00",
+      "duration_ms": 1.9,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:08:01.583288+00:00",
-      "duration_ms": 783.4,
+      "started_at": "2026-11-29T19:50:09.346031+00:00",
+      "duration_ms": 2699.4,
       "output": {
         "plan": {
           "sources": [
@@ -33,6 +61,7 @@
           "ticket_id": 3,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -42,10 +71,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T01:08:02.366862+00:00",
-      "duration_ms": 150.6,
+      "started_at": "2026-11-29T19:50:12.045641+00:00",
+      "duration_ms": 143.9,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -81,10 +110,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "retrieve",
-      "started_at": "2026-11-29T01:08:02.517610+00:00",
-      "duration_ms": 333.6,
+      "started_at": "2026-11-29T19:50:12.189791+00:00",
+      "duration_ms": 309.5,
       "output": {
         "context": [
           {
@@ -123,21 +152,27 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T01:08:02.851469+00:00",
-      "duration_ms": 878.3,
+      "started_at": "2026-11-29T19:50:12.499482+00:00",
+      "duration_ms": 2883.1,
       "output": {
-        "answer": "Sí, la incidencia #3 «Test incident» sigue en estado **Abierta**, según el dato actual del sistema.\n\nRespecto al desperdicio: según el Protocolo de Control de Desperdicio, si en un solo turno el desperdicio de proteína cárnica supera los **2 kg**, el encargado de cocina debe registrar una **nota explicativa obligatoria** en la app de operaciones."
+        "answer": "Sí, la incidencia #3 «Test incident» sigue abierta según el gestor de incidencias. Respecto al protocolo: según el Protocolo de Control de Desperdicio, todo desperdicio superior a 2 kg de proteína cárnica en un solo turno requiere una nota explicativa obligatoria.",
+        "memory_proposal": null
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Sí, la incidencia #3 «Test incident» sigue en estado **Abierta**, según el dato actual del sistema.\n\nRespecto al desperdicio: según el Protocolo de Control de Desperdicio, si en un solo turno el desperdicio de proteína cárnica supera los **2 kg**, el encargado de cocina debe registrar una **nota explicativa obligatoria** en la app de operaciones.",
+  "answer": "Sí, la incidencia #3 «Test incident» sigue abierta según el gestor de incidencias. Respecto al protocolo: según el Protocolo de Control de Desperdicio, todo desperdicio superior a 2 kg de proteína cárnica en un solo turno requiere una nota explicativa obligatoria.",
   "error": null,
-  "checkpoints": 7,
+  "checkpoints": 9,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "incidents_tool",
       "node": "lookup_incidents",

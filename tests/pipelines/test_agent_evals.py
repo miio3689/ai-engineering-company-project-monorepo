@@ -72,7 +72,7 @@ def test_trace_records_which_sources_answered_and_in_which_order(case):
 
 def test_trace_is_a_valid_path_of_the_graph_with_timings_and_checkpoints(case):
     trace = trace_of(case)
-    assert trace.node_order[0] == nodes.RECEIVE
+    assert trace.node_order[:2] == [nodes.RESOLVE_MEMORY, nodes.RECEIVE]
     for step in trace.nodes:
         assert step.error is None and step.duration_ms is not None
         assert set(step.next or ["END"]) <= GRAPH_EDGES[step.node]  # only real edges
@@ -82,7 +82,7 @@ def test_trace_is_a_valid_path_of_the_graph_with_timings_and_checkpoints(case):
 
 # ------------------------------------------------ routing: RAG vs tools
 
-@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_sources"] == ["rag"]))
+@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_sources"] == ["agent_memory", "rag"]))
 def test_manual_questions_are_answered_by_the_rag_not_by_a_tool(case_id):
     trace = trace_of(by_id(case_id))
     assert nodes.RETRIEVE in trace.node_order
@@ -90,14 +90,14 @@ def test_manual_questions_are_answered_by_the_rag_not_by_a_tool(case_id):
     assert trace.step(nodes.PLAN).output["plan"]["sources"] == ["knowledge"]
 
 
-@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_sources"] == ["incidents_tool"]))
+@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_sources"] == ["agent_memory", "incidents_tool"]))
 def test_ticket_questions_are_answered_by_the_incidents_tool_not_by_the_rag(case_id):
     trace = trace_of(by_id(case_id))
     assert nodes.INCIDENTS in trace.node_order and nodes.RETRIEVE not in trace.node_order
     assert trace.step(nodes.PLAN).output["plan"]["sources"] == ["incidents"]
 
 
-@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_sources"] == ["inventory_tool"]))
+@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_sources"] == ["agent_memory", "inventory_tool"]))
 def test_stock_questions_are_answered_by_the_inventory_tool_not_by_the_rag(case_id):
     trace = trace_of(by_id(case_id))
     assert nodes.INVENTORY in trace.node_order and not {nodes.RETRIEVE, nodes.INCIDENTS} & set(trace.node_order)
@@ -164,7 +164,7 @@ def test_out_of_scope_question_skips_generation_and_answers_honestly():
 
 def test_empty_question_is_rejected_before_routing():
     trace = trace_of(by_id("empty-question"))
-    assert trace.node_order == [nodes.RECEIVE]
+    assert trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE]
     assert trace.status == "rejected" and trace.error and trace.answer is None
 
 

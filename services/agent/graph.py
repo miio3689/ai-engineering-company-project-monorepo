@@ -1,17 +1,21 @@
 """The support agent as a LangGraph state machine.
 
-    START -> receive_question --rejected--> END
+    START -> resolve_memory_decision --answered--> END   (the message only answered the proposal)
+                    |continue
+                    v
+             receive_question --rejected--> END
                     |valid
                     v
-              plan_sources --next_step--> lookup_incidents / lookup_stock / retrieve
-                                              |  (each one -> next_step again)
-                                              v
-                    generate_answer | tool_fallback | no_information -> END
+              recall_memory -> plan_sources --next_step--> lookup_incidents / lookup_stock / retrieve
+                                                              |  (each one -> next_step again)
+                                                              v
+                                     generate_answer | tool_fallback | no_information -> END
 
-``next_step`` is the single exit condition after planning and after every
-source: it visits the planned sources in order (live tools first, then the
-RAG) and then picks how to answer. ``compile_agent_graph`` compiles it before
-any run and fails with ``AgentGraphError`` on a structural problem.
+``resolve_memory_decision`` runs first: a pending memory proposal is resolved
+against the user's message before anything else (a bare "sí" must not be
+rejected as a too-short question). ``next_step`` is the single exit condition
+after planning and after every source. ``compile_agent_graph`` compiles it
+before any run and fails with ``AgentGraphError`` on a structural problem.
 """
 
 from __future__ import annotations
@@ -38,7 +42,9 @@ class AgentGraphError(RuntimeError):
 
 def build_graph() -> StateGraph:
     graph = StateGraph(AgentState)
+    graph.add_node(nodes.RESOLVE_MEMORY, nodes.resolve_memory_decision)
     graph.add_node(nodes.RECEIVE, nodes.receive_question)
+    graph.add_node(nodes.RECALL, nodes.recall_memory)
     graph.add_node(nodes.PLAN, nodes.plan_sources)
     graph.add_node(nodes.INCIDENTS, nodes.lookup_incidents)
     graph.add_node(nodes.INVENTORY, nodes.lookup_stock)
@@ -47,8 +53,12 @@ def build_graph() -> StateGraph:
     graph.add_node(nodes.TOOL_FALLBACK, nodes.tool_fallback)
     graph.add_node(nodes.NO_INFORMATION, nodes.no_information)
 
-    graph.add_edge(START, nodes.RECEIVE)
-    graph.add_conditional_edges(nodes.RECEIVE, nodes.after_receive, {"valid": nodes.PLAN, "rejected": END})
+    graph.add_edge(START, nodes.RESOLVE_MEMORY)
+    graph.add_conditional_edges(
+        nodes.RESOLVE_MEMORY, nodes.after_memory_decision, {"continue": nodes.RECEIVE, "answered": END}
+    )
+    graph.add_conditional_edges(nodes.RECEIVE, nodes.after_receive, {"valid": nodes.RECALL, "rejected": END})
+    graph.add_edge(nodes.RECALL, nodes.PLAN)
 
     # After planning and after each source, next_step decides where to go. Sources
     # run in a fixed order (incidents, inventory, manuals), so each node only

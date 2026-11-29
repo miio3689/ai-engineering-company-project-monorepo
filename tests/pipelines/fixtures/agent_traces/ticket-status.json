@@ -1,18 +1,46 @@
 {
-  "run_id": "22e31e7d-e329-4ded-8bad-d17dfcb289ce",
+  "run_id": "abf285f8-beb5-4a0b-b2f1-dc9062278f48",
   "question": "¿En qué estado está el ticket 3?",
-  "started_at": "2026-11-29T01:07:46.736411+00:00",
-  "finished_at": "2026-11-29T01:07:52.651860+00:00",
+  "started_at": "2026-11-29T19:49:54.135694+00:00",
+  "finished_at": "2026-11-29T19:49:58.867308+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:49:54.137067+00:00",
+      "duration_ms": 0.9,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:07:46.737655+00:00",
-      "duration_ms": 0.3,
+      "started_at": "2026-11-29T19:49:54.138363+00:00",
+      "duration_ms": 0.4,
       "output": {
         "question": "¿En qué estado está el ticket 3?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:49:54.139044+00:00",
+      "duration_ms": 1.7,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:07:46.738250+00:00",
-      "duration_ms": 3539.2,
+      "started_at": "2026-11-29T19:49:54.141122+00:00",
+      "duration_ms": 1763.5,
       "output": {
         "plan": {
           "sources": [
@@ -32,6 +60,7 @@
           "ticket_id": 3,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -41,10 +70,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T01:07:50.277627+00:00",
-      "duration_ms": 588.0,
+      "started_at": "2026-11-29T19:49:55.904801+00:00",
+      "duration_ms": 569.0,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -80,21 +109,27 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "generate_answer",
-      "started_at": "2026-11-29T01:07:50.865943+00:00",
-      "duration_ms": 1771.4,
+      "started_at": "2026-11-29T19:49:56.474085+00:00",
+      "duration_ms": 2378.7,
       "output": {
-        "answer": "Según el dato en vivo del Gestor de Incidencias, la incidencia #3 «Test incident» se encuentra en estado **Abierta**. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización es de la misma fecha y hora."
+        "answer": "Según el Gestor de Incidencias, el ticket 3 «Test incident» se encuentra en estado **Abierta** (categoría Problema de insumos, origen Cliente, sede Central).",
+        "memory_proposal": null
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Según el dato en vivo del Gestor de Incidencias, la incidencia #3 «Test incident» se encuentra en estado **Abierta**. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización es de la misma fecha y hora.",
+  "answer": "Según el Gestor de Incidencias, el ticket 3 «Test incident» se encuentra en estado **Abierta** (categoría Problema de insumos, origen Cliente, sede Central).",
   "error": null,
-  "checkpoints": 6,
+  "checkpoints": 8,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "incidents_tool",
       "node": "lookup_incidents",

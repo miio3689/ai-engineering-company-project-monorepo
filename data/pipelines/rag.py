@@ -16,6 +16,7 @@ agent of a later milestone calls them as two steps of its graph.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -141,7 +142,50 @@ def generate_answer(question: str, context: list[dict[str, Any]]) -> str:
     allergen is worse than no answer.
     """
     messages = build_messages(question, context)
-    answer = _chat(messages).strip()
+    return _guarded(messages, context, _chat(messages).strip())
+
+
+def generate_answer_with_review(
+    question: str, context: list[dict[str, Any]], review_instructions: str
+) -> tuple[str, dict[str, Any] | None]:
+    """ONE model call that returns the answer AND a self-evaluation field.
+
+    ``review_instructions`` (the agent's memory criteria) are appended to the
+    system prompt and ask for JSON ``{"respuesta": ..., "propuesta_memoria": ...}``.
+    The answer goes through the same faithfulness guard as ``generate_answer``;
+    the user's own message counts as a source (echoing the figures they gave is
+    not inventing). If the JSON cannot be read, the text is the answer and there
+    is no proposal; if the answer has to be corrected, the proposal is dropped.
+    """
+    messages = build_messages(question, context)
+    messages[0] = {"role": "system", "content": messages[0]["content"] + "\n\n" + review_instructions}
+    raw = _chat(messages).strip()
+    answer, proposal = _parse_review(raw)
+    if not answer:
+        raise RuntimeError("El modelo de generación devolvió una respuesta vacía.")
+
+    sources = [*context, {"text": question}]
+    if not faithfulness_problems(answer, sources):
+        return answer, proposal
+    plain = build_messages(question, context)
+    return _guarded(plain, sources, answer), None
+
+
+def _parse_review(raw: str) -> tuple[str, dict[str, Any] | None]:
+    match = re.search(r"\{.*\}", raw, re.DOTALL)
+    try:
+        data = json.loads(match.group(0)) if match else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not str(data.get("respuesta", "")).strip():
+        logger.warning("generate_answer_with_review: no JSON in the answer, no memory proposal")
+        return raw, None
+    proposal = data.get("propuesta_memoria")
+    return str(data["respuesta"]).strip(), proposal if isinstance(proposal, dict) else None
+
+
+def _guarded(messages: list[dict[str, str]], context: list[dict[str, Any]], answer: str) -> str:
+    """Faithfulness guard shared by both generation functions (see generate_answer)."""
     if not answer:
         raise RuntimeError("El modelo de generación devolvió una respuesta vacía.")
 

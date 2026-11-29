@@ -1,18 +1,46 @@
 {
-  "run_id": "e4f4d8ed-4c12-4d06-a68c-889d6f48001e",
+  "run_id": "c0ac2ebf-b2ea-410f-bfe7-d5dc4ccee3ba",
   "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
-  "started_at": "2026-11-29T01:07:43.840556+00:00",
-  "finished_at": "2026-11-29T01:07:45.745402+00:00",
+  "started_at": "2026-11-29T19:49:48.738265+00:00",
+  "finished_at": "2026-11-29T19:49:51.965871+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:49:48.739632+00:00",
+      "duration_ms": 0.9,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:07:43.841636+00:00",
+      "started_at": "2026-11-29T19:49:48.740831+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:49:48.741391+00:00",
+      "duration_ms": 1.6,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:07:43.842198+00:00",
-      "duration_ms": 809.4,
+      "started_at": "2026-11-29T19:49:48.743304+00:00",
+      "duration_ms": 2176.5,
       "output": {
         "plan": {
           "sources": [
@@ -32,6 +60,7 @@
           "ticket_id": null,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -41,10 +70,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "retrieve",
-      "started_at": "2026-11-29T01:07:44.651748+00:00",
-      "duration_ms": 378.7,
+      "started_at": "2026-11-29T19:49:50.920029+00:00",
+      "duration_ms": 319.2,
       "output": {
         "context": [
           {
@@ -62,21 +91,27 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "generate_answer",
-      "started_at": "2026-11-29T01:07:45.030696+00:00",
-      "duration_ms": 700.3,
+      "started_at": "2026-11-29T19:49:51.239472+00:00",
+      "duration_ms": 711.9,
       "output": {
-        "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: primero, cuando el desperdicio de proteína cárnica premium (lomo, costilla) supera los 5 kg en una semana en un mismo local. Segundo, cuando se presentan tres semanas consecutivas de merma no explicada en el mismo local."
+        "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: desperdicio de proteína cárnica premium (lomo, costilla) superior a 5 kg en una semana en un mismo local, y tres semanas consecutivas de merma no explicada en el mismo local.",
+        "memory_proposal": null
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: primero, cuando el desperdicio de proteína cárnica premium (lomo, costilla) supera los 5 kg en una semana en un mismo local. Segundo, cuando se presentan tres semanas consecutivas de merma no explicada en el mismo local.",
+  "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: desperdicio de proteína cárnica premium (lomo, costilla) superior a 5 kg en una semana en un mismo local, y tres semanas consecutivas de merma no explicada en el mismo local.",
   "error": null,
-  "checkpoints": 6,
+  "checkpoints": 8,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "rag",
       "node": "retrieve",

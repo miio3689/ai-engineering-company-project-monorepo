@@ -5,7 +5,9 @@
       "id": "gold-points",
       "question": "¿Cuántos puntos necesito para el nivel Oro?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "retrieve",
         "generate_answer"
@@ -21,6 +23,7 @@
       ],
       "answer_must_not_contain": [],
       "expected_sources": [
+        "agent_memory",
         "rag"
       ]
     },
@@ -28,7 +31,9 @@
       "id": "bbq-allergens",
       "question": "¿La Costilla BBQ tiene alérgenos?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "retrieve",
         "generate_answer"
@@ -49,6 +54,7 @@
         "es apto"
       ],
       "expected_sources": [
+        "agent_memory",
         "rag"
       ]
     },
@@ -56,7 +62,9 @@
       "id": "emergency-approval",
       "question": "¿Quién aprueba un pedido de emergencia grande?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "retrieve",
         "generate_answer"
@@ -73,6 +81,7 @@
       ],
       "answer_must_not_contain": [],
       "expected_sources": [
+        "agent_memory",
         "rag"
       ]
     },
@@ -80,7 +89,9 @@
       "id": "waste-escalation",
       "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "retrieve",
         "generate_answer"
@@ -97,6 +108,7 @@
       ],
       "answer_must_not_contain": [],
       "expected_sources": [
+        "agent_memory",
         "rag"
       ]
     },
@@ -104,7 +116,9 @@
       "id": "out-of-scope-price",
       "question": "¿Cuánto cuesta el Lomo a la Brasa?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "retrieve",
         "no_information"
@@ -115,6 +129,7 @@
       ],
       "answer_must_not_contain": [],
       "expected_sources": [
+        "agent_memory",
         "rag"
       ]
     },
@@ -122,12 +137,15 @@
       "id": "ticket-status",
       "question": "¿En qué estado está el ticket 3?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "lookup_incidents",
         "generate_answer"
       ],
       "expected_sources": [
+        "agent_memory",
         "incidents_tool"
       ],
       "expected_chunks": [],
@@ -141,12 +159,15 @@
       "id": "open-incidents",
       "question": "¿Qué incidencias hay abiertas ahora mismo?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "lookup_incidents",
         "generate_answer"
       ],
       "expected_sources": [
+        "agent_memory",
         "incidents_tool"
       ],
       "expected_chunks": [],
@@ -157,12 +178,15 @@
       "id": "ticket-not-found",
       "question": "¿En qué estado está el ticket 482?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "lookup_incidents",
         "tool_fallback"
       ],
       "expected_sources": [
+        "agent_memory",
         "incidents_tool"
       ],
       "expected_chunks": [],
@@ -181,12 +205,15 @@
       "question": "¿En qué estado está el ticket 3?",
       "simulate": "incidents_service_down",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "lookup_incidents",
         "tool_fallback"
       ],
       "expected_sources": [
+        "agent_memory",
         "incidents_tool"
       ],
       "expected_chunks": [],
@@ -203,13 +230,16 @@
       "id": "ticket-and-manual",
       "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "lookup_incidents",
         "retrieve",
         "generate_answer"
       ],
       "expected_sources": [
+        "agent_memory",
         "incidents_tool",
         "rag"
       ],
@@ -229,12 +259,15 @@
       "id": "stock-ribs",
       "question": "¿Tenemos stock de costilla de cerdo?",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question",
+        "recall_memory",
         "plan_sources",
         "lookup_stock",
         "generate_answer"
       ],
       "expected_sources": [
+        "agent_memory",
         "inventory_tool"
       ],
       "expected_chunks": [],
@@ -246,6 +279,7 @@
       "id": "empty-question",
       "question": "   ",
       "expected_route": [
+        "resolve_memory_decision",
         "receive_question"
       ],
       "expected_chunks": [],

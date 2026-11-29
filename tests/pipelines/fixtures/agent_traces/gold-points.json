@@ -1,18 +1,46 @@
 {
-  "run_id": "4fcc6e86-fb7b-4c38-997f-d108f1f1363f",
+  "run_id": "46260fc2-63a0-4997-9573-c5da83564ecd",
   "question": "¿Cuántos puntos necesito para el nivel Oro?",
-  "started_at": "2026-11-29T01:07:28.893069+00:00",
-  "finished_at": "2026-11-29T01:07:34.282688+00:00",
+  "started_at": "2026-11-29T19:49:36.855431+00:00",
+  "finished_at": "2026-11-29T19:49:42.353621+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
+      "node": "resolve_memory_decision",
+      "started_at": "2026-11-29T19:49:36.861367+00:00",
+      "duration_ms": 252.6,
+      "output": {
+        "memory_decision": {
+          "outcome": "no_pending"
+        }
+      },
+      "next": [
+        "receive_question"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T01:07:28.897462+00:00",
-      "duration_ms": 0.4,
+      "started_at": "2026-11-29T19:49:37.114177+00:00",
+      "duration_ms": 0.2,
       "output": {
         "question": "¿Cuántos puntos necesito para el nivel Oro?",
         "error": null
+      },
+      "next": [
+        "recall_memory"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "recall_memory",
+      "started_at": "2026-11-29T19:49:37.114726+00:00",
+      "duration_ms": 2.2,
+      "output": {
+        "memories": []
       },
       "next": [
         "plan_sources"
@@ -20,10 +48,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 4,
       "node": "plan_sources",
-      "started_at": "2026-11-29T01:07:28.898120+00:00",
-      "duration_ms": 1857.1,
+      "started_at": "2026-11-29T19:49:37.117228+00:00",
+      "duration_ms": 3557.0,
       "output": {
         "plan": {
           "sources": [
@@ -32,6 +60,7 @@
           "ticket_id": null,
           "incident_status": null,
           "product": null,
+          "aporta_dato": false,
           "decided_by": "model"
         }
       },
@@ -41,10 +70,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 5,
       "node": "retrieve",
-      "started_at": "2026-11-29T01:07:30.755442+00:00",
-      "duration_ms": 1026.2,
+      "started_at": "2026-11-29T19:49:40.674472+00:00",
+      "duration_ms": 959.1,
       "output": {
         "context": [
           {
@@ -69,21 +98,27 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 6,
       "node": "generate_answer",
-      "started_at": "2026-11-29T01:07:31.781893+00:00",
-      "duration_ms": 2496.0,
+      "started_at": "2026-11-29T19:49:41.633902+00:00",
+      "duration_ms": 705.0,
       "output": {
-        "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más. Con ese nivel obtienes un 15% de descuento permanente y acceso al menú de temporada antes que el público general."
+        "answer": "Para alcanzar el nivel Oro en Brasa Points necesitas acumular 50 puntos o más. Este nivel te da un 15% de descuento permanente y acceso al menú de temporada antes que el público general.",
+        "memory_proposal": null
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más. Con ese nivel obtienes un 15% de descuento permanente y acceso al menú de temporada antes que el público general.",
+  "answer": "Para alcanzar el nivel Oro en Brasa Points necesitas acumular 50 puntos o más. Este nivel te da un 15% de descuento permanente y acceso al menú de temporada antes que el público general.",
   "error": null,
-  "checkpoints": 6,
+  "checkpoints": 8,
   "sources_used": [
+    {
+      "source": "agent_memory",
+      "node": "recall_memory",
+      "outcome": "0 bloques de memoria"
+    },
     {
       "source": "rag",
       "node": "retrieve",
