@@ -1,0 +1,151 @@
+{
+  "run_id": "183ef108-2aa4-4c83-9c4f-9f325488be6b",
+  "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
+  "started_at": "2026-11-29T00:03:48.639835+00:00",
+  "finished_at": "2026-11-29T00:03:51.697376+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-29T00:03:48.640970+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
+        "error": null
+      },
+      "next": [
+        "plan_sources"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "plan_sources",
+      "started_at": "2026-11-29T00:03:48.641616+00:00",
+      "duration_ms": 711.8,
+      "output": {
+        "plan": {
+          "sources": [
+            "incidents",
+            "knowledge"
+          ],
+          "ticket_id": 3,
+          "incident_status": null,
+          "product": null,
+          "decided_by": "model"
+        }
+      },
+      "next": [
+        "lookup_incidents"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "lookup_incidents",
+      "started_at": "2026-11-29T00:03:49.353616+00:00",
+      "duration_ms": 199.7,
+      "output": {
+        "incident_result": {
+          "tool": "incidents",
+          "status": "found",
+          "query": {
+            "ticket_id": 3,
+            "status": null,
+            "category": null,
+            "branch": null,
+            "origin": null
+          },
+          "incidents": [
+            {
+              "id": 3,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T09:48:59.317679Z",
+              "updated_at": "2026-11-23T09:48:59.317679Z"
+            }
+          ],
+          "total": 1,
+          "detail": null
+        }
+      },
+      "next": [
+        "retrieve"
+      ],
+      "error": null
+    },
+    {
+      "step": 4,
+      "node": "retrieve",
+      "started_at": "2026-11-29T00:03:49.553630+00:00",
+      "duration_ms": 327.4,
+      "output": {
+        "context": [
+          {
+            "source_document": "waste-protocol",
+            "chunk_index": 1,
+            "section": "Procedimiento diario",
+            "score": 0.5908,
+            "text": "Procedimiento diario:\n1. Al cierre de cada turno, el encargado de cocina pesa y registra el desperdicio por categoría en la app de operaciones.\n2. Todo desperdicio superior a 2 kg de proteína cárnica en un solo turno requiere una nota explicativa obligatoria.\n3. La merma no explicada superior al 3% del inventario semanal de un ingrediente activa una alerta automática al supervisor de operaciones."
+          },
+          {
+            "source_document": "waste-protocol",
+            "chunk_index": 3,
+            "section": "Causas que requieren escalamiento a Felipe Guerrero directamente",
+            "score": 0.523,
+            "text": "Causas que requieren escalamiento a Felipe Guerrero directamente:\n- Desperdicio de proteína cárnica premium (lomo, costilla) superior a 5 kg en una semana en un mismo local.\n- Tres semanas consecutivas de merma no explicada en el mismo local."
+          },
+          {
+            "source_document": "waste-protocol",
+            "chunk_index": 0,
+            "section": "Protocolo de Control de Desperdicio",
+            "score": 0.4438,
+            "text": "Todo local Brasaland debe registrar el desperdicio de producto en tres categorías: vencimiento, error de cocina, y merma no explicada (posible robo o error de conteo)."
+          },
+          {
+            "source_document": "waste-protocol",
+            "chunk_index": 4,
+            "section": "Meta operativa",
+            "score": 0.4027,
+            "text": "Meta operativa: mantener el desperdicio total por debajo del 4% del costo de insumos mensual por local. Locales que superen el 6% durante dos meses consecutivos entran a plan de mejora con Operaciones."
+          }
+        ]
+      },
+      "next": [
+        "generate_answer"
+      ],
+      "error": null
+    },
+    {
+      "step": 5,
+      "node": "generate_answer",
+      "started_at": "2026-11-29T00:03:49.881250+00:00",
+      "duration_ms": 1127.5,
+      "output": {
+        "answer": "Sí, la incidencia #3 «Test incident» está en estado **Abierta**, según el dato en vivo del Gestor de Incidencias. En cuanto al desperdicio, el Protocolo de Control de Desperdicio indica que todo desperdicio superior a **2 kg de proteína cárnica** en un solo turno requiere una **nota explicativa obligatoria** por parte del encargado de cocina."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "Sí, la incidencia #3 «Test incident» está en estado **Abierta**, según el dato en vivo del Gestor de Incidencias. En cuanto al desperdicio, el Protocolo de Control de Desperdicio indica que todo desperdicio superior a **2 kg de proteína cárnica** en un solo turno requiere una **nota explicativa obligatoria** por parte del encargado de cocina.",
+  "error": null,
+  "checkpoints": 7,
+  "sources_used": [
+    {
+      "source": "incidents_tool",
+      "node": "lookup_incidents",
+      "outcome": "found"
+    },
+    {
+      "source": "rag",
+      "node": "retrieve",
+      "outcome": "4 chunks"
+    }
+  ]
+}

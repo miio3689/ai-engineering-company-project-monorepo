@@ -1,18 +1,39 @@
 {
-  "run_id": "b9f526d3-4d9f-48c7-a47d-c90b0e7a8665",
+  "run_id": "ecf9b889-063c-402c-913f-9fe25908bb89",
   "question": "¿Cuánto cuesta el Lomo a la Brasa?",
-  "started_at": "2026-11-28T23:15:23.437940+00:00",
-  "finished_at": "2026-11-28T23:15:23.794597+00:00",
+  "started_at": "2026-11-29T00:03:37.471618+00:00",
+  "finished_at": "2026-11-29T00:03:38.659610+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "receive_question",
-      "started_at": "2026-11-28T23:15:23.439070+00:00",
+      "started_at": "2026-11-29T00:03:37.472712+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Cuánto cuesta el Lomo a la Brasa?",
         "error": null
+      },
+      "next": [
+        "plan_sources"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "plan_sources",
+      "started_at": "2026-11-29T00:03:37.473285+00:00",
+      "duration_ms": 818.2,
+      "output": {
+        "plan": {
+          "sources": [
+            "knowledge"
+          ],
+          "ticket_id": null,
+          "incident_status": null,
+          "product": null,
+          "decided_by": "model"
+        }
       },
       "next": [
         "retrieve"
@@ -20,10 +41,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 3,
       "node": "retrieve",
-      "started_at": "2026-11-28T23:15:23.439647+00:00",
-      "duration_ms": 336.2,
+      "started_at": "2026-11-29T00:03:38.291645+00:00",
+      "duration_ms": 346.6,
       "output": {
         "context": []
       },
@@ -33,10 +54,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "no_information",
-      "started_at": "2026-11-28T23:15:23.776082+00:00",
-      "duration_ms": 0.1,
+      "started_at": "2026-11-29T00:03:38.638492+00:00",
+      "duration_ms": 0.2,
       "output": {
         "answer": "No tengo información suficiente en los manuales oficiales de Brasaland para responder eso con seguridad. Consúltalo con el equipo de Operaciones antes de responder al cliente."
       },
@@ -46,5 +67,12 @@
   ],
   "answer": "No tengo información suficiente en los manuales oficiales de Brasaland para responder eso con seguridad. Consúltalo con el equipo de Operaciones antes de responder al cliente.",
   "error": null,
-  "checkpoints": 5
+  "checkpoints": 6,
+  "sources_used": [
+    {
+      "source": "rag",
+      "node": "retrieve",
+      "outcome": "0 chunks"
+    }
+  ]
 }

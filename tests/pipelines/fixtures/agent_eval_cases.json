@@ -1,53 +1,257 @@
 {
-  "description": "Evals del agente LangGraph de Brasaland. Cada caso se ejecuta una vez en vivo con scripts/record_agent_traces.py, que guarda su trace en tests/pipelines/fixtures/agent_traces/<id>.json. tests/pipelines/test_agent_evals.py comprueba los criterios contra esos traces, sin volver a llamar a Qdrant ni al LLM.",
+  "description": "Evals del agente LangGraph de Brasaland. Cada caso (RAG, tools de incidencias/inventario o ambos) se ejecuta una vez en vivo con scripts/record_agent_traces.py, que guarda su trace en tests/pipelines/fixtures/agent_traces/<id>.json. tests/pipelines/test_agent_evals.py comprueba los criterios contra esos traces, sin volver a llamar a Qdrant ni al LLM. Un caso con simulate=incidents_service_down se graba con la tool apuntando a un puerto cerrado, para registrar la ruta de fallback real.",
   "cases": [
     {
       "id": "gold-points",
       "question": "¿Cuántos puntos necesito para el nivel Oro?",
-      "expected_route": ["receive_question", "retrieve", "generate_answer"],
-      "expected_chunks": [["loyalty-program", 1]],
-      "answer_must_contain": ["50 puntos"],
-      "answer_must_not_contain": []
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "retrieve",
+        "generate_answer"
+      ],
+      "expected_chunks": [
+        [
+          "loyalty-program",
+          1
+        ]
+      ],
+      "answer_must_contain": [
+        "50 puntos"
+      ],
+      "answer_must_not_contain": [],
+      "expected_sources": [
+        "rag"
+      ]
     },
     {
       "id": "bbq-allergens",
       "question": "¿La Costilla BBQ tiene alérgenos?",
-      "expected_route": ["receive_question", "retrieve", "generate_answer"],
-      "expected_chunks": [["menu-allergens", 1]],
-      "answer_must_contain": ["soya", "maní"],
-      "answer_must_not_contain": ["sin riesgo", "es seguro", "es apto"]
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "retrieve",
+        "generate_answer"
+      ],
+      "expected_chunks": [
+        [
+          "menu-allergens",
+          1
+        ]
+      ],
+      "answer_must_contain": [
+        "soya",
+        "maní"
+      ],
+      "answer_must_not_contain": [
+        "sin riesgo",
+        "es seguro",
+        "es apto"
+      ],
+      "expected_sources": [
+        "rag"
+      ]
     },
     {
       "id": "emergency-approval",
       "question": "¿Quién aprueba un pedido de emergencia grande?",
-      "expected_route": ["receive_question", "retrieve", "generate_answer"],
-      "expected_chunks": [["supplier-ordering", 3]],
-      "answer_must_contain": ["Lucía Fernández", "500 USD"],
-      "answer_must_not_contain": []
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "retrieve",
+        "generate_answer"
+      ],
+      "expected_chunks": [
+        [
+          "supplier-ordering",
+          3
+        ]
+      ],
+      "answer_must_contain": [
+        "Lucía Fernández",
+        "500 USD"
+      ],
+      "answer_must_not_contain": [],
+      "expected_sources": [
+        "rag"
+      ]
     },
     {
       "id": "waste-escalation",
       "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
-      "expected_route": ["receive_question", "retrieve", "generate_answer"],
-      "expected_chunks": [["waste-protocol", 3]],
-      "answer_must_contain": ["5 kg", "tres semanas consecutivas"],
-      "answer_must_not_contain": []
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "retrieve",
+        "generate_answer"
+      ],
+      "expected_chunks": [
+        [
+          "waste-protocol",
+          3
+        ]
+      ],
+      "answer_must_contain": [
+        "5 kg",
+        "tres semanas consecutivas"
+      ],
+      "answer_must_not_contain": [],
+      "expected_sources": [
+        "rag"
+      ]
     },
     {
       "id": "out-of-scope-price",
       "question": "¿Cuánto cuesta el Lomo a la Brasa?",
-      "expected_route": ["receive_question", "retrieve", "no_information"],
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "retrieve",
+        "no_information"
+      ],
       "expected_chunks": [],
-      "answer_must_contain": ["No tengo información suficiente"],
+      "answer_must_contain": [
+        "No tengo información suficiente"
+      ],
+      "answer_must_not_contain": [],
+      "expected_sources": [
+        "rag"
+      ]
+    },
+    {
+      "id": "ticket-status",
+      "question": "¿En qué estado está el ticket 3?",
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "lookup_incidents",
+        "generate_answer"
+      ],
+      "expected_sources": [
+        "incidents_tool"
+      ],
+      "expected_chunks": [],
+      "answer_must_contain": [
+        "3"
+      ],
+      "answer_must_not_contain": [],
+      "answer_states_tool_status": true
+    },
+    {
+      "id": "open-incidents",
+      "question": "¿Qué incidencias hay abiertas ahora mismo?",
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "lookup_incidents",
+        "generate_answer"
+      ],
+      "expected_sources": [
+        "incidents_tool"
+      ],
+      "expected_chunks": [],
+      "answer_must_contain": [],
       "answer_must_not_contain": []
+    },
+    {
+      "id": "ticket-not-found",
+      "question": "¿En qué estado está el ticket 482?",
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "lookup_incidents",
+        "tool_fallback"
+      ],
+      "expected_sources": [
+        "incidents_tool"
+      ],
+      "expected_chunks": [],
+      "answer_must_contain": [
+        "482",
+        "No encontré"
+      ],
+      "answer_must_not_contain": [
+        "Abierta",
+        "En progreso",
+        "Resuelta"
+      ]
+    },
+    {
+      "id": "incidents-service-down",
+      "question": "¿En qué estado está el ticket 3?",
+      "simulate": "incidents_service_down",
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "lookup_incidents",
+        "tool_fallback"
+      ],
+      "expected_sources": [
+        "incidents_tool"
+      ],
+      "expected_chunks": [],
+      "answer_must_contain": [
+        "No pude confirmar el estado de la incidencia #3"
+      ],
+      "answer_must_not_contain": [
+        "Abierta",
+        "En progreso",
+        "Resuelta"
+      ]
+    },
+    {
+      "id": "ticket-and-manual",
+      "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "lookup_incidents",
+        "retrieve",
+        "generate_answer"
+      ],
+      "expected_sources": [
+        "incidents_tool",
+        "rag"
+      ],
+      "expected_chunks": [
+        [
+          "waste-protocol",
+          1
+        ]
+      ],
+      "answer_must_contain": [
+        "nota explicativa"
+      ],
+      "answer_must_not_contain": [],
+      "answer_states_tool_status": true
+    },
+    {
+      "id": "stock-ribs",
+      "question": "¿Tenemos stock de costilla de cerdo?",
+      "expected_route": [
+        "receive_question",
+        "plan_sources",
+        "lookup_stock",
+        "generate_answer"
+      ],
+      "expected_sources": [
+        "inventory_tool"
+      ],
+      "expected_chunks": [],
+      "answer_must_contain": [],
+      "answer_must_not_contain": [],
+      "answer_states_stock": true
     },
     {
       "id": "empty-question",
       "question": "   ",
-      "expected_route": ["receive_question"],
+      "expected_route": [
+        "receive_question"
+      ],
       "expected_chunks": [],
       "answer_must_contain": [],
-      "answer_must_not_contain": []
+      "answer_must_not_contain": [],
+      "expected_sources": []
     }
   ]
 }

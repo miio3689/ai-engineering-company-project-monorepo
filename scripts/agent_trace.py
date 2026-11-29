@@ -37,10 +37,17 @@ def show_run(run_id: str, as_json: bool) -> None:
         return
     print(f"Corrida {trace.run_id} · {trace.status} · {trace.started_at} -> {trace.finished_at}")
     print(f"Pregunta: {trace.question!r}")
+    if trace.sources_used:
+        print("Fuentes usadas (en orden): " + " -> ".join(f"{item['source']} ({item['outcome']})" for item in trace.sources_used))
     for step in trace.nodes:
         print(f"  [{step.step}] {step.node:18s} {step.duration_ms} ms  -> {step.next or ['END']}")
         for key, value in step.output.items():
-            if key == "context":
+            if key in ("incident_result", "stock_result"):
+                items = value.get("incidents") or value.get("products") or []
+                print(f"        {value['tool']}: {value['status']} · consulta {value['query']} · {len(items)} resultados")
+                for item in items:
+                    print(f"          {item}")
+            elif key == "context":
                 for chunk in value:
                     print(f"        {chunk['source_document']}#{chunk['chunk_index']} score={chunk['score']}  {chunk['section']}")
             else:

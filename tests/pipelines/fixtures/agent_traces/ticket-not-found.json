@@ -1,0 +1,91 @@
+{
+  "run_id": "73056440-218b-4602-8887-1e9201cf708a",
+  "question": "¿En qué estado está el ticket 482?",
+  "started_at": "2026-11-29T00:03:45.131735+00:00",
+  "finished_at": "2026-11-29T00:03:45.892734+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-29T00:03:45.132840+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿En qué estado está el ticket 482?",
+        "error": null
+      },
+      "next": [
+        "plan_sources"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "plan_sources",
+      "started_at": "2026-11-29T00:03:45.133374+00:00",
+      "duration_ms": 566.4,
+      "output": {
+        "plan": {
+          "sources": [
+            "incidents"
+          ],
+          "ticket_id": 482,
+          "incident_status": null,
+          "product": null,
+          "decided_by": "model"
+        }
+      },
+      "next": [
+        "lookup_incidents"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "lookup_incidents",
+      "started_at": "2026-11-29T00:03:45.700009+00:00",
+      "duration_ms": 182.7,
+      "output": {
+        "incident_result": {
+          "tool": "incidents",
+          "status": "not_found",
+          "query": {
+            "ticket_id": 482,
+            "status": null,
+            "category": null,
+            "branch": null,
+            "origin": null
+          },
+          "incidents": [],
+          "total": 0,
+          "detail": null
+        }
+      },
+      "next": [
+        "tool_fallback"
+      ],
+      "error": null
+    },
+    {
+      "step": 4,
+      "node": "tool_fallback",
+      "started_at": "2026-11-29T00:03:45.882985+00:00",
+      "duration_ms": 0.1,
+      "output": {
+        "answer": "No encontré la incidencia #482 en el gestor de incidencias. Revisa el número o consúltalo en el gestor."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "No encontré la incidencia #482 en el gestor de incidencias. Revisa el número o consúltalo en el gestor.",
+  "error": null,
+  "checkpoints": 6,
+  "sources_used": [
+    {
+      "source": "incidents_tool",
+      "node": "lookup_incidents",
+      "outcome": "not_found"
+    }
+  ]
+}

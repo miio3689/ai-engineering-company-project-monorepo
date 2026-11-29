@@ -1,18 +1,39 @@
 {
-  "run_id": "a5a7db29-ebd7-4369-9c2d-efec2feadcdb",
+  "run_id": "0a9376fc-c97c-4151-b886-6e784bad0d36",
   "question": "¿Cuántos puntos necesito para el nivel Oro?",
-  "started_at": "2026-11-28T23:15:09.179408+00:00",
-  "finished_at": "2026-11-28T23:15:11.993633+00:00",
+  "started_at": "2026-11-29T00:03:26.265404+00:00",
+  "finished_at": "2026-11-29T00:03:30.639931+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "receive_question",
-      "started_at": "2026-11-28T23:15:09.184093+00:00",
-      "duration_ms": 0.3,
+      "started_at": "2026-11-29T00:03:26.269894+00:00",
+      "duration_ms": 0.4,
       "output": {
         "question": "¿Cuántos puntos necesito para el nivel Oro?",
         "error": null
+      },
+      "next": [
+        "plan_sources"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "plan_sources",
+      "started_at": "2026-11-29T00:03:26.270530+00:00",
+      "duration_ms": 1569.8,
+      "output": {
+        "plan": {
+          "sources": [
+            "knowledge"
+          ],
+          "ticket_id": null,
+          "incident_status": null,
+          "product": null,
+          "decided_by": "model"
+        }
       },
       "next": [
         "retrieve"
@@ -20,10 +41,10 @@
       "error": null
     },
     {
-      "step": 2,
+      "step": 3,
       "node": "retrieve",
-      "started_at": "2026-11-28T23:15:09.184661+00:00",
-      "duration_ms": 1885.4,
+      "started_at": "2026-11-29T00:03:27.840549+00:00",
+      "duration_ms": 967.4,
       "output": {
         "context": [
           {
@@ -48,18 +69,25 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "generate_answer",
-      "started_at": "2026-11-28T23:15:11.070424+00:00",
-      "duration_ms": 908.0,
+      "started_at": "2026-11-29T00:03:28.808216+00:00",
+      "duration_ms": 1817.0,
       "output": {
-        "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más."
+        "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más. Según el manual, este nivel te da un 15% de descuento permanente y acceso anticipado al menú de temporada."
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más.",
+  "answer": "Para alcanzar el nivel Oro en el programa Brasa Points necesitas acumular 50 puntos o más. Según el manual, este nivel te da un 15% de descuento permanente y acceso anticipado al menú de temporada.",
   "error": null,
-  "checkpoints": 5
+  "checkpoints": 6,
+  "sources_used": [
+    {
+      "source": "rag",
+      "node": "retrieve",
+      "outcome": "2 chunks"
+    }
+  ]
 }

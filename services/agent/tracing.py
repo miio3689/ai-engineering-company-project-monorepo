@@ -21,6 +21,8 @@ from typing import Any
 from services.agent.graph import RUNS_DIR
 
 TRACES_DIR = RUNS_DIR / "traces"
+# Node -> source label shown in the trace (the knowledge base or a live tool).
+SOURCE_OF_NODE = {"retrieve": "rag", "lookup_incidents": "incidents_tool", "lookup_stock": "inventory_tool"}
 
 
 def _now() -> str:
@@ -68,6 +70,8 @@ class AgentTrace:
     answer: str | None = None
     error: str | None = None
     checkpoints: int = 0
+    # Which sources answered, in order: [{"source": "incidents_tool", "node": ..., "status": ...}, ...]
+    sources_used: list[dict[str, Any]] = field(default_factory=list)
 
     # ---------------------------------------------------------- recording
     def record(self, event: dict[str, Any]) -> None:
@@ -92,14 +96,37 @@ class AgentTrace:
         self.error = state.get("error")
         self.answer = state.get("answer")
         self.status = "rejected" if self.error else "completed"
+        self.sources_used = self.summarize_sources()
 
     def fail(self, exc: BaseException) -> None:
         self.finished_at = _now()
         self.status = "failed"
+        self.sources_used = self.summarize_sources()
         failed = next((step.node for step in reversed(self.nodes) if step.error), None)
         if failed is None and self.nodes:
             failed = self.nodes[-1].node
         self.error = f"{type(exc).__name__} en el nodo {failed}: {exc}"
+
+    def summarize_sources(self) -> list[dict[str, Any]]:
+        """RAG and/or tools used by the run, in execution order, with their outcome."""
+        used = []
+        for step in self.nodes:
+            source = SOURCE_OF_NODE.get(step.node)
+            if source is None:
+                continue
+            if step.error:
+                outcome = "error"
+            elif source == "rag":
+                outcome = f"{len(step.output.get('context', []))} chunks"
+            else:
+                result = step.output.get("incident_result") or step.output.get("stock_result") or {}
+                outcome = result.get("status", "?")
+            used.append({"source": source, "node": step.node, "outcome": outcome})
+        return used
+
+    @property
+    def sources(self) -> list[str]:
+        return [item["source"] for item in self.sources_used]
 
     # ----------------------------------------------------------- queries
     @property

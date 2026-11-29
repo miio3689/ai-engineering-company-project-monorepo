@@ -1,0 +1,102 @@
+{
+  "run_id": "292c194f-095a-45d7-9543-3710f9f171a4",
+  "question": "¿Tenemos stock de costilla de cerdo?",
+  "started_at": "2026-11-29T00:03:51.698279+00:00",
+  "finished_at": "2026-11-29T00:03:55.314637+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-29T00:03:51.699406+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿Tenemos stock de costilla de cerdo?",
+        "error": null
+      },
+      "next": [
+        "plan_sources"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "plan_sources",
+      "started_at": "2026-11-29T00:03:51.699954+00:00",
+      "duration_ms": 621.9,
+      "output": {
+        "plan": {
+          "sources": [
+            "inventory"
+          ],
+          "ticket_id": null,
+          "incident_status": null,
+          "product": "costilla de cerdo",
+          "decided_by": "model"
+        }
+      },
+      "next": [
+        "lookup_stock"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "lookup_stock",
+      "started_at": "2026-11-29T00:03:52.322034+00:00",
+      "duration_ms": 187.6,
+      "output": {
+        "stock_result": {
+          "tool": "inventory",
+          "status": "found",
+          "query": {
+            "product": "costilla de cerdo"
+          },
+          "products": [
+            {
+              "id": 2,
+              "name": "Costilla de cerdo",
+              "sku": "BRS-PORK-001",
+              "unit": "kg",
+              "category": "meat",
+              "country": "US",
+              "current_stock": 35.0,
+              "stock_by_location": [
+                {
+                  "location_id": 2,
+                  "quantity": 35.0
+                }
+              ]
+            }
+          ],
+          "detail": null
+        }
+      },
+      "next": [
+        "generate_answer"
+      ],
+      "error": null
+    },
+    {
+      "step": 4,
+      "node": "generate_answer",
+      "started_at": "2026-11-29T00:03:52.509897+00:00",
+      "duration_ms": 2790.4,
+      "output": {
+        "answer": "Según el dato actual del sistema de inventario de Brasaland, sí tenemos stock de costilla de cerdo (SKU BRS-PORK-001). Actualmente hay 35 kg disponibles en el local 2."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "Según el dato actual del sistema de inventario de Brasaland, sí tenemos stock de costilla de cerdo (SKU BRS-PORK-001). Actualmente hay 35 kg disponibles en el local 2.",
+  "error": null,
+  "checkpoints": 6,
+  "sources_used": [
+    {
+      "source": "inventory_tool",
+      "node": "lookup_stock",
+      "outcome": "found"
+    }
+  ]
+}
