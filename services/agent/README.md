@@ -1,7 +1,7 @@
 # Agente de soporte de Brasaland (LangGraph)
 
 - **Parte 1:** el flujo RAG del Hito 7 como un **grafo de LangGraph** explícito, con estado mínimo, nodos de una sola responsabilidad, aristas condicionales, **checkpoints** y un **trace** por corrida.
-- **Parte 2:** **tools de solo lectura** sobre los servicios en vivo que ya existen en el monorepo: el gestor de incidencias y el gestor de inventario. Un **router** decide por sí mismo si la pregunta necesita los manuales (RAG), una tool o ambos.
+- **Parte 2:** **tools de solo lectura** sobre los servicios en vivo que ya existen en el monorepo: el gestor de incidencias y el gestor de inventario. Desde el hito MCP, esas tools se consumen a través del **servidor MCP** (`mcps/`), nunca directamente. Un **router** decide por sí mismo si la pregunta necesita los manuales (RAG), una tool o ambos.
 
 **Qué se reutiliza:** la lógica RAG no se reescribe. Los nodos llaman a `retrieve()` y `generate_answer()` de `data/pipelines/rag.py` como pasos separados. Nunca se usa el `query()` monolítico, y un test falla si se llama.
 
@@ -12,7 +12,7 @@
 | Router (modelo + reglas de respaldo) | `services/agent/router.py` |
 | Tool de incidencias | `services/agent/tools/incidents.py` |
 | Tool de inventario (extra) | `services/agent/tools/inventory.py` |
-| Cliente HTTP de solo lectura (auth y timeout) | `services/agent/tools/api_client.py` |
+| Cliente MCP del agente (OAuth + `langchain-mcp-adapters`) | `services/agent/mcp_client.py` |
 | Grafo, compilación y checkpointer | `services/agent/graph.py` |
 | Trace por corrida | `services/agent/tracing.py` |
 | Ejecución | `services/agent/runner.py` |
@@ -20,7 +20,7 @@
 | Consultar una corrida | `scripts/agent_trace.py` |
 | Grabar los traces de los evals | `scripts/record_agent_traces.py` |
 | Evals (contra traces grabados) | `tests/pipelines/test_agent_evals.py` |
-| Tests de las tools (contra la ruta real de incidencias) | `tests/pipelines/test_agent_tools.py` |
+| Tests del agente como cliente MCP (contra el servidor MCP real) | `tests/mcps/test_agent_mcp_client.py` |
 | Tests unitarios del grafo | `tests/pipelines/test_agent_graph.py` |
 
 ## Grafo
@@ -83,22 +83,29 @@ El usuario nunca indica la fuente. `plan_sources` le pasa la pregunta al modelo 
   - "¿Cuántos puntos necesito para el nivel Oro?" → `knowledge`
   - "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg?" → `incidents` + `knowledge`
 
-## Tools
+## Tools (a través del servidor MCP)
+
+Desde el hito MCP, el agente **no llama directamente** al Incidents Manager ni al inventario. Sus dos nodos de tools son **clientes MCP** del servidor `mcps/brasaland_mcp` (ver `mcps/brasaland_mcp/README.md`):
+
+| Nodo del grafo | Tools MCP que llama | Datos de origen |
+|---|---|---|
+| `lookup_incidents` | `get_incident` (por número) o `list_incidents` (filtros) | Incidents Manager |
+| `lookup_stock` | `get_inventory_stock` | Gestor de inventario |
 
 | | Incidencias | Inventario (extra) |
 |---|---|---|
-| Lee de | `GET /api/incidents/{id}` y `GET /api/incidents?status=…` (gestor de incidencias, TinyDB) | `GET /inventory/products` (gestor de inventario, Postgres) |
 | Entrada tipada | `IncidentQuery(ticket_id, status, category, branch, origin)` | `StockQuery(product)` |
-| Salida tipada | `IncidentLookupResult(status, incidents: list[IncidentRecord])`. `IncidentRecord` tiene los mismos campos que `Incident` de la API (un test lo comprueba) | `StockLookupResult(status, products: list[ProductStock])`. `ProductStock` tiene los mismos campos que `IngredientRead` |
+| Salida tipada | `IncidentLookupResult(via, status, incidents: list[IncidentRecord])` | `StockLookupResult(via, status, products: list[ProductStock])` |
 | Estados | `found`, `not_found`, `timeout`, `unavailable` | iguales |
 | Fallback | "No encontré la incidencia #482…" / "No pude confirmar el estado de la incidencia #3 ahora mismo…" | "No encontré «…» en el inventario…" / "No pude confirmar el stock ahora mismo…" |
 
-- **Transporte HTTP:** se llama a la API real, no a un dataset paralelo. Dentro de Docker, la API se llama a sí misma en `http://localhost:8000`.
-- **Autenticación:** los dos servicios exigen el JWT del backoffice. El agente usa una **cuenta de servicio** leída del entorno (`AGENT_API_EMAIL` y `AGENT_API_PASSWORD` en `services/api/.env`), inicia sesión una vez, guarda el token y vuelve a iniciar sesión ante un 401. No hay ningún token en el código.
-- **Solo lectura:** `ReadOnlyApiClient` solo expone `get`. La única llamada que no es GET es el login, que no lee ni cambia datos de negocio. Un test comprueba, contra la ruta real de incidencias, que las tools solo hacen GET.
-- **Timeout:** `TOOL_TIMEOUT_SECONDS = 4.0` en cada llamada (conexión y lectura). Un servicio lento o caído no cuelga el grafo: la tool devuelve `timeout` o `unavailable`, y la corrida termina en `tool_fallback`.
-- **Una responsabilidad por tool:** incidencias e inventario son dos tools y dos nodos distintos.
-- **Por qué no se indexan los tickets en el RAG:** su estado cambia en tiempo real. La tool siempre lee el dato actual; una copia indexada quedaría obsoleta.
+- **Cliente MCP:** `services/agent/mcp_client.py` carga las tools del servidor con `langchain-mcp-adapters` (`MultiServerMCPClient`, transporte `streamable_http`). Los errores del servidor (`not_found`, `upstream_timeout`…) se traducen a los estados de arriba.
+- **OAuth:** el agente es el cliente `brasaland-agent` de Keycloak (client credentials, secreto `AGENT_OAUTH_CLIENT_SECRET` desde el entorno). Su token solo trae `incidents:read inventory:read`: aunque lo intentara, el servidor MCP le rechazaría cualquier escritura (`insufficient_scope`). El token se guarda hasta poco antes de caducar.
+- **Timeout:** `MCP_CALL_TIMEOUT_SECONDS = 8.0` por llamada. Incluye los 4 s que el propio servidor MCP se da para llamar a la API. Si el servidor MCP o Keycloak no responden, la tool devuelve `timeout` o `unavailable` y la corrida termina en `tool_fallback`: el agente no se rompe.
+- **Un solo camino:** el cliente HTTP directo anterior (`tools/api_client.py`) se **eliminó**. Un test recorre `services/agent/` y falla si aparece una llamada directa a `/api/incidents`, `/inventory/products` o `/auth/login`. El trace muestra `via: mcp:get_incident` en cada consulta.
+- **El enrutamiento no cambió:** el contrato de los nodos (`IncidentQuery` → `IncidentLookupResult`) es el mismo que antes, así que el router, `next_step`, el fallback y los evals siguen igual.
+- **Una responsabilidad por tool:** incidencias e inventario son dos nodos y tools MCP distintas.
+- **Por qué no se indexan los tickets en el RAG:** su estado cambia en tiempo real. La tool siempre lee el dato actual.
 
 ## Estado mínimo
 

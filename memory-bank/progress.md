@@ -547,3 +547,19 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Condición `next_step`: recorre las fuentes y termina en `generate_answer`, en `tool_fallback` (respuesta honesta sin modelo cuando una tool falla o no encuentra) o en `no_information`.
 - El trace añade `sources_used`: las fuentes usadas, en orden y con su resultado.
 - Evals: 12 casos grabados en vivo, incluido uno con el servicio de incidencias caído. 71 evals en `tests/pipelines/test_agent_evals.py`, 13 tests de tools contra la ruta real de incidencias y 25 del grafo. La suite completa (206) pasa.
+
+## Servidor MCP: conectar el agente con las herramientas de la empresa
+
+- `mcps/brasaland_mcp/`: servidor MCP con FastMCP 3.4 y transporte Streamable HTTP (`/mcp`, puerto 8765, servicio `mcp` de Docker Compose).
+  - OAuth 2.1 con MCP Auth (`mcpauth` 0.2.0b1, modo resource server): Protected Resource Metadata pública y JWT validado contra el JWKS de Keycloak (`iss`, `aud=brasaland-mcp`, `exp`). No se usa la auth de FastMCP.
+- Proveedor OAuth: Keycloak 26.7.5 (servicio `keycloak`, puerto 8180) con el realm `mcps/brasaland_mcp/keycloak/brasaland-realm.json`.
+  - Clientes `brasaland-agent` (solo lectura), `brasaland-ops` (gestiona tickets) y `brasaland-partner` (solo inventario).
+  - Secretos en `services/api/.env`, generados con `mcps/brasaland_mcp/setup_secrets.py`.
+- Tools:
+  - Incidencias: `get_incident`, `list_incidents`, `create_incident` y `update_incident_status` (vía `PATCH /api/incidents/{id}/status`).
+  - Inventario: `get_inventory_stock`, y `update_inventory_stock`, siempre rechazada.
+- Permisos: tabla `(recurso, acción) → scope`. El inventario no tiene acción de escritura, así que se rechaza con `read_only_resource` (405) aunque el token tenga todos los scopes.
+- Errores distintos: 401 (MCP Auth), y 403/405/422/404/409/503/504 en las tools. Log de auditoría por invocación en `data/mcp_runs/audit.jsonl`.
+- Agente migrado: `services/agent/mcp_client.py` (`langchain-mcp-adapters` + client credentials). Se eliminó el cliente HTTP directo y el enrutamiento RAG/tools no cambió. Traces re-grabados con `via: mcp:*`.
+- Tests: 16 del servidor (JWT RS256 reales contra un JWKS local y la ruta real de incidencias) y 13 del agente como cliente MCP en `tests/mcps/`. La suite completa (224) pasa.
+- Pendiente del desarrollador: la validación en MCP Playground desde GitHub Codespaces (URL pública del puerto 8765).
