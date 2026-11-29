@@ -279,6 +279,8 @@ def agent(monkeypatch, tmp_path):
         return calls["next_decision"]
 
     monkeypatch.setattr(rag, "generate_answer_with_review", fake_generate)
+    # Small talk ("Gracias…") goes to casual_reply since the guardrails: never the live model in tests.
+    monkeypatch.setattr(rag, "_chat", lambda messages: "¡De nada!")
     monkeypatch.setattr(nodes, "classify_decision", fake_classify)
     graph = compile_agent_graph(checkpointer=InMemorySaver())
 
