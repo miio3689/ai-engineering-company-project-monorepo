@@ -563,3 +563,17 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Agente migrado: `services/agent/mcp_client.py` (`langchain-mcp-adapters` + client credentials). Se eliminó el cliente HTTP directo y el enrutamiento RAG/tools no cambió. Traces re-grabados con `via: mcp:*`.
 - Tests: 16 del servidor (JWT RS256 reales contra un JWKS local y la ruta real de incidencias) y 13 del agente como cliente MCP en `tests/mcps/`. La suite completa (224) pasa.
 - Pendiente del desarrollador: la validación en MCP Playground desde GitHub Codespaces (URL pública del puerto 8765).
+
+## Memoria y auto-mejora del agente (Hito 8, Parte 1)
+
+- Memoria persistente en Redis (base lógica `/1`, namespace `agent_memory:*`), separada del RAG (`brasaland_knowledge` sigue siendo de solo lectura).
+  - Interfaz explícita: `MemoryStore` con `propose`, `pending`, `resolve`, `relevant`, `consolidate`, `forget` y `audit`, en `services/agent/memory/`.
+- Auto-evaluación en la misma llamada de generación (`rag.generate_answer_with_review`): respuesta + `propuesta_memoria` con criterio explícito.
+  - Política determinista del BRIEFING: nunca datos de clientes de Brasa Points, nómina ni hechos puntuales; además, anti-envenenamiento para políticas oficiales, importes e inyecciones.
+- Grafo: `resolve_memory_decision` (clasifica el siguiente mensaje contra la propuesta pendiente), `recall_memory` (notas relevantes como contexto etiquetado) y el router con `aporta_dato`.
+  - Una propuesta pendiente a la vez (`SET NX`); el silencio, la ambigüedad o el cambio de tema descartan.
+  - Auditoría de cada propuesta y decisión en un Redis Stream.
+- Consolidación: deduplicación por location + categoría + tema, TTL por categoría (60 a 365 días), límites (5/25/300) y barrido de expirados (`scripts/agent_memory.py`).
+- El endpoint `/agent/query` acepta y devuelve `conversation_id`, y devuelve `memory_pending`.
+- Evidencia en vivo: `docs/agent-memory/evidence.md` (ciclo aprobado y recordado en otra conversación, ciclo rechazado sin cambios, aprobación en inglés, cambio de tema y no-propuestas). Diseño: `docs/agent-memory/agent-memory-design.md`.
+- Tests: 37 en `tests/pipelines/test_agent_memory.py`; la suite completa (261) pasa.
