@@ -22,7 +22,8 @@ from services.agent.graph import RUNS_DIR
 
 TRACES_DIR = RUNS_DIR / "traces"
 # Node -> source label shown in the trace (the knowledge base or a live tool).
-SOURCE_OF_NODE = {"retrieve": "rag", "lookup_incidents": "incidents_tool", "lookup_stock": "inventory_tool"}
+SOURCE_OF_NODE = {"retrieve": "rag", "lookup_incidents": "incidents_tool", "lookup_stock": "inventory_tool",
+                  "recall_memory": "agent_memory"}
 
 
 def _now() -> str:
@@ -118,6 +119,8 @@ class AgentTrace:
                 outcome = "error"
             elif source == "rag":
                 outcome = f"{len(step.output.get('context', []))} chunks"
+            elif source == "agent_memory":
+                outcome = f"{len(step.output.get('memories', []))} bloques de memoria"
             else:
                 result = step.output.get("incident_result") or step.output.get("stock_result") or {}
                 outcome = result.get("status", "?")
