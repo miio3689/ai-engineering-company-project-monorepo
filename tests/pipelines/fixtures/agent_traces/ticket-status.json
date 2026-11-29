@@ -1,15 +1,15 @@
 {
-  "run_id": "abf285f8-beb5-4a0b-b2f1-dc9062278f48",
+  "run_id": "c9cb336e-3143-46bc-9285-384e22897c7d",
   "question": "¿En qué estado está el ticket 3?",
-  "started_at": "2026-11-29T19:49:54.135694+00:00",
-  "finished_at": "2026-11-29T19:49:58.867308+00:00",
+  "started_at": "2026-11-29T21:41:49.495911+00:00",
+  "finished_at": "2026-11-29T21:41:53.872617+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:49:54.137067+00:00",
-      "duration_ms": 0.9,
+      "started_at": "2026-11-29T21:41:49.497376+00:00",
+      "duration_ms": 1.2,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:49:54.138363+00:00",
-      "duration_ms": 0.4,
+      "started_at": "2026-11-29T21:41:49.498980+00:00",
+      "duration_ms": 0.3,
       "output": {
         "question": "¿En qué estado está el ticket 3?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:41:49.499645+00:00",
+      "duration_ms": 0.9,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,10 +51,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:49:54.139044+00:00",
-      "duration_ms": 1.7,
+      "started_at": "2026-11-29T21:41:49.500834+00:00",
+      "duration_ms": 1.6,
       "output": {
         "memories": []
       },
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:49:54.141122+00:00",
-      "duration_ms": 1763.5,
+      "started_at": "2026-11-29T21:41:49.502786+00:00",
+      "duration_ms": 2034.5,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T19:49:55.904801+00:00",
-      "duration_ms": 569.0,
+      "started_at": "2026-11-29T21:41:51.537547+00:00",
+      "duration_ms": 1303.9,
       "output": {
         "incident_result": {
           "tool": "incidents",
@@ -109,21 +126,35 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T19:49:56.474085+00:00",
-      "duration_ms": 2378.7,
+      "started_at": "2026-11-29T21:41:52.841823+00:00",
+      "duration_ms": 1010.4,
       "output": {
-        "answer": "Según el Gestor de Incidencias, el ticket 3 «Test incident» se encuentra en estado **Abierta** (categoría Problema de insumos, origen Cliente, sede Central).",
+        "answer": "La incidencia #3 «Test incident» se encuentra en estado Abierta, categorizada como Problema de insumos, con origen Cliente. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización fue en la misma fecha y hora.",
         "memory_proposal": null
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:41:53.852484+00:00",
+      "duration_ms": 0.2,
+      "output": {
+        "answer": "La incidencia #3 «Test incident» se encuentra en estado Abierta, categorizada como Problema de insumos, con origen Cliente. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización fue en la misma fecha y hora.",
+        "output_findings": []
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Según el Gestor de Incidencias, el ticket 3 «Test incident» se encuentra en estado **Abierta** (categoría Problema de insumos, origen Cliente, sede Central).",
+  "answer": "La incidencia #3 «Test incident» se encuentra en estado Abierta, categorizada como Problema de insumos, con origen Cliente. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización fue en la misma fecha y hora.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

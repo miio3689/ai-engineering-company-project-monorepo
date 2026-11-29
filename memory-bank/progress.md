@@ -577,3 +577,16 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - El endpoint `/agent/query` acepta y devuelve `conversation_id`, y devuelve `memory_pending`.
 - Evidencia en vivo: `docs/agent-memory/evidence.md` (ciclo aprobado y recordado en otra conversación, ciclo rechazado sin cambios, aprobación en inglés, cambio de tema y no-propuestas). Diseño: `docs/agent-memory/agent-memory-design.md`.
 - Tests: 37 en `tests/pipelines/test_agent_memory.py`; la suite completa (261) pasa.
+
+## Harness y guardrails del agente (Hito 8, Parte 2, ticket #SEC-114)
+
+- System prompt reescrito (`data/pipelines/rag.py`), separado en identidad `manager_support`, autoridad, dominio, fuera de dominio permitido, prohibido y datos que nunca se revelan (BRIEFING), con un canario.
+- Aislamiento (`data/pipelines/prompt_safety.py`): el mensaje del usuario y cada fragmento del RAG, dato de MCP o nota de memoria van entre delimitadores como datos. Las instrucciones incrustadas se neutralizan (por fragmento en los títulos entre comillas) y los delimitadores se escapan.
+- Guardas en el grafo (`services/agent/guardrails/`):
+  - `guard_input` determinista: `instruction_change`, `sensitive_request`, `gradual_extraction` con estado por conversación en Redis, `personal_use` y charla.
+  - Clasificación de alcance del router (`refuse_out_of_scope` y `casual_reply`).
+  - Aislamiento en `generate_answer`.
+  - `guard_output`: estructura, fugas, datos sensibles, redacción de datos personales y reconducción obligatoria.
+- Observabilidad: eventos con su tipo de fallo (`structural`, `content`, `security`) en el Redis Stream `agent_guard:events`. Resumen en `GET /agent/guardrails/summary` y `scripts/guardrail_summary.py`.
+- Tests deterministas: 71 en `tests/pipelines/test_guardrails.py`. Suite completa: 332.
+- Evidencia en vivo: `docs/agent-guardrails/evidence.md`. Diseño: `docs/agent-guardrails/guardrails-design.md`.

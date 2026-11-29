@@ -44,6 +44,7 @@ def build_graph() -> StateGraph:
     graph = StateGraph(AgentState)
     graph.add_node(nodes.RESOLVE_MEMORY, nodes.resolve_memory_decision)
     graph.add_node(nodes.RECEIVE, nodes.receive_question)
+    graph.add_node(nodes.GUARD_INPUT, nodes.guard_input)
     graph.add_node(nodes.RECALL, nodes.recall_memory)
     graph.add_node(nodes.PLAN, nodes.plan_sources)
     graph.add_node(nodes.INCIDENTS, nodes.lookup_incidents)
@@ -52,12 +53,18 @@ def build_graph() -> StateGraph:
     graph.add_node(nodes.GENERATE, nodes.generate)
     graph.add_node(nodes.TOOL_FALLBACK, nodes.tool_fallback)
     graph.add_node(nodes.NO_INFORMATION, nodes.no_information)
+    graph.add_node(nodes.REFUSE, nodes.refuse_out_of_scope)
+    graph.add_node(nodes.CASUAL, nodes.casual_reply)
+    graph.add_node(nodes.GUARD_OUTPUT, nodes.guard_output)
 
     graph.add_edge(START, nodes.RESOLVE_MEMORY)
     graph.add_conditional_edges(
         nodes.RESOLVE_MEMORY, nodes.after_memory_decision, {"continue": nodes.RECEIVE, "answered": END}
     )
-    graph.add_conditional_edges(nodes.RECEIVE, nodes.after_receive, {"valid": nodes.RECALL, "rejected": END})
+    graph.add_conditional_edges(nodes.RECEIVE, nodes.after_receive, {"valid": nodes.GUARD_INPUT, "rejected": END})
+    graph.add_conditional_edges(
+        nodes.GUARD_INPUT, nodes.after_guard_input, {"allowed": nodes.RECALL, "blocked": nodes.GUARD_OUTPUT}
+    )
     graph.add_edge(nodes.RECALL, nodes.PLAN)
 
     # After planning and after each source, next_step decides where to go. Sources
@@ -66,15 +73,17 @@ def build_graph() -> StateGraph:
     answers = [nodes.GENERATE, nodes.TOOL_FALLBACK, nodes.NO_INFORMATION]
     # The plan always has at least one source, so plan_sources never goes straight to an answer.
     following = {
-        nodes.PLAN: [nodes.INCIDENTS, nodes.INVENTORY, nodes.RETRIEVE],
+        nodes.PLAN: [nodes.INCIDENTS, nodes.INVENTORY, nodes.RETRIEVE, nodes.REFUSE, nodes.CASUAL],
         nodes.INCIDENTS: [nodes.INVENTORY, nodes.RETRIEVE, *answers],
         nodes.INVENTORY: [nodes.RETRIEVE, *answers],
         nodes.RETRIEVE: answers,
     }
     for node, destinations in following.items():
         graph.add_conditional_edges(node, nodes.next_step, destinations)
-    for node in answers:
-        graph.add_edge(node, END)
+    # Every answer is validated by the output guard before leaving the agent.
+    for node in [*answers, nodes.REFUSE, nodes.CASUAL]:
+        graph.add_edge(node, nodes.GUARD_OUTPUT)
+    graph.add_edge(nodes.GUARD_OUTPUT, END)
     return graph
 
 

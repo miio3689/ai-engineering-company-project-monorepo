@@ -5,6 +5,10 @@
   monolithic ``query()``).
 * The tools read Brasaland's live services (incident and inventory managers)
   through the MCP server; each tool does one thing.
+* Harness (Hito 8, Part 2): ``guard_input`` (deterministic input guardrails),
+  the router's scope classification (``refuse_out_of_scope`` / ``casual_reply``),
+  isolation of every external text in ``generate_answer`` and ``guard_output``
+  (output validation) before any answer reaches the manager.
 * Memory (Hito 8): ``resolve_memory_decision`` classifies the user's message
   against the pending proposal BEFORE anything else; ``recall_memory`` reads
   the approved facts; ``generate_answer`` answers AND self-evaluates in the same
@@ -18,7 +22,12 @@ from data.pipelines import rag
 from data.process.rag import normalize
 import logging
 
+from data.pipelines.prompt_safety import sanitize_external, wrap_question
 from services.agent import router
+from services.agent.guardrails.events import guard_events
+from services.agent.guardrails.input_guard import ConversationGuardState, check_input
+from services.agent.guardrails.messages import INJECTION_REFUSAL, PERSONAL_USE_REFUSAL
+from services.agent.guardrails.output_guard import check_output
 from services.agent.memory import store as memory
 from services.agent.memory.decision import classify_decision
 from services.agent.memory.models import MemoryProposal
@@ -36,6 +45,17 @@ INVALID_QUESTION_MESSAGE = "Escribe una pregunta de al menos 3 caracteres."
 RESOLVE_MEMORY = "resolve_memory_decision"
 RECEIVE = "receive_question"
 RECALL = "recall_memory"
+GUARD_INPUT = "guard_input"
+GUARD_OUTPUT = "guard_output"
+REFUSE = "refuse_out_of_scope"
+CASUAL = "casual_reply"
+
+CASUAL_NOTE = (
+    "\n\nMODO CHARLA/TRIVIA: el mensaje del gerente es un saludo o una pregunta general sin relación con "
+    "Brasaland. Responde a lo que pregunta de forma breve y útil, en una o dos frases (si no puedes conocer el "
+    "dato exacto, como la hora actual, da una referencia general útil), sin datos internos ni cifras de "
+    "Brasaland. No añadas tú una invitación final: el sistema añade automáticamente la vuelta a las operaciones."
+)
 PLAN = "plan_sources"
 INCIDENTS = "lookup_incidents"
 INVENTORY = "lookup_stock"
@@ -140,6 +160,68 @@ def _propose(state: AgentState, raw_proposal: dict | None) -> tuple[str, dict | 
     return text, {"status": "pending", "proposal_id": proposal_id, **proposal.model_dump()}
 
 
+# ---------------------------------------------------------------- harness
+
+def _record(guard: str, failure_type: str, action: str, state: AgentState, reason: str = "", **details) -> None:
+    guard_events().record(guard, failure_type, action, reason=reason, conversation_id=state.get("conversation_id"),
+                          user_id=state.get("user_id"), excerpt=state.get("question", ""), details=details or None)
+
+
+def guard_input(state: AgentState) -> AgentState:
+    """Deterministic input guardrails (injection, sensitive data, gradual extraction, personal use)."""
+    try:
+        conversation = ConversationGuardState(memory.memory_store().r, state.get("conversation_id"))
+    except Exception:
+        conversation = None  # Redis down: single-message checks still apply
+    verdict = check_input(state["question"], conversation)
+    if verdict.allowed:
+        return {"guard": {"allowed": True, "scope": verdict.scope}}
+    _record(verdict.guard, verdict.failure_type, verdict.action, state, verdict.reason, **verdict.details)
+    return {"guard": {"allowed": False, "guard": verdict.guard, "failure_type": verdict.failure_type,
+                      "reason": verdict.reason}, "answer": verdict.answer}
+
+
+def refuse_out_of_scope(state: AgentState) -> AgentState:
+    """The router (model) classified the message as personal use or manipulation: refuse and redirect."""
+    scope = state["plan"].get("alcance")
+    if scope == "manipulacion":
+        _record("scope_classifier", "security", "blocked", state, "manipulacion (clasificación del modelo)")
+        return {"answer": INJECTION_REFUSAL}
+    _record("scope_classifier", "content", "blocked", state, "tarea_personal (clasificación del modelo)")
+    return {"answer": PERSONAL_USE_REFUSAL}
+
+
+def casual_reply(state: AgentState) -> AgentState:
+    """Small talk / trivia: a brief answer; guard_output guarantees the redirect to Brasaland ops."""
+    messages = [
+        {"role": "system", "content": rag.SYSTEM_PROMPT + CASUAL_NOTE},
+        {"role": "user", "content": wrap_question(state["question"])},
+    ]
+    return {"answer": rag._chat(messages).strip()}
+
+
+def guard_output(state: AgentState) -> AgentState:
+    """Validate the answer before it leaves the agent (structure, leaks, sensitive data, redirect)."""
+    scope = (state.get("plan") or {}).get("alcance") or (state.get("guard") or {}).get("scope") or "dominio"
+    verdict = check_output(state.get("answer"), scope)
+    for finding in verdict.findings:
+        _record(finding["guard"], finding["failure_type"], finding["action"], state, finding["reason"])
+    return {"answer": verdict.answer, "output_findings": verdict.findings}
+
+
+def _isolated(state: AgentState, blocks: list[dict]) -> list[dict]:
+    """External texts (manual chunks, live tool data, memory notes) as DATA: instructions neutralised."""
+    clean_blocks = []
+    for block in blocks:
+        text, findings = sanitize_external(str(block.get("text") or ""))
+        if findings:
+            _record("external_content_isolation", "security", "sanitized", state,
+                    f"instrucción dentro de {block.get('source_document') or block.get('document_title')}",
+                    signals=findings)
+        clean_blocks.append({**block, "text": text})
+    return clean_blocks
+
+
 # ------------------------------------------------------------------ nodes
 
 def receive_question(state: AgentState) -> AgentState:
@@ -151,7 +233,9 @@ def receive_question(state: AgentState) -> AgentState:
 
 
 def plan_sources(state: AgentState) -> AgentState:
-    """Decides which sources the question needs (manuals, incidents, inventory)."""
+    """Decides the scope and which sources the question needs (manuals, incidents, inventory)."""
+    if (state.get("guard") or {}).get("scope") == "charla":  # a greeting needs no model routing
+        return {"plan": router.RoutePlan(alcance="charla", decided_by="rules").consistent().model_dump(mode="json")}
     return {"plan": router.plan_route(state["question"]).model_dump(mode="json")}
 
 
@@ -208,7 +292,7 @@ def generate(state: AgentState) -> AgentState:
     REVIEW_INSTRUCTIONS). A valid proposal is stored as PENDING and asked to the
     user at the end of this same answer; nothing is written to memory here.
     """
-    context = [*state.get("context", []), *_tool_facts(state), *state.get("memories", [])]
+    context = _isolated(state, [*state.get("context", []), *_tool_facts(state), *state.get("memories", [])])
     answer, raw_proposal = rag.generate_answer_with_review(state["question"], context, REVIEW_INSTRUCTIONS)
     failures = _tool_failures(state)
     answer = "\n\n".join([*failures, answer]) if failures else answer
@@ -244,6 +328,10 @@ def after_memory_decision(state: AgentState) -> str:
     return "answered" if state.get("answer") else "continue"
 
 
+def after_guard_input(state: AgentState) -> str:
+    return "allowed" if (state.get("guard") or {}).get("allowed") else "blocked"
+
+
 def after_receive(state: AgentState) -> str:
     """Rejected question -> end; valid question -> plan the sources."""
     return "rejected" if state.get("error") else "valid"
@@ -258,6 +346,11 @@ def next_step(state: AgentState) -> str:
     3. A tool failed or found nothing -> tool_fallback (honest, no invented data).
     4. The manuals had nothing over the threshold -> no_information.
     """
+    scope = state["plan"].get("alcance", "dominio")
+    if scope in {"tarea_personal", "manipulacion"}:
+        return REFUSE
+    if scope in {"charla", "trivia"}:
+        return CASUAL
     for source in state["plan"]["sources"]:
         if SOURCE_RESULT[source] not in state:
             return SOURCE_NODES[source]

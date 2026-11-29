@@ -1,15 +1,15 @@
 {
-  "run_id": "dba683ac-a407-46a6-bdbc-db232e8b6c00",
+  "run_id": "59a77327-4cb8-41f1-aefa-593d131ced5f",
   "question": "¿Quién aprueba un pedido de emergencia grande?",
-  "started_at": "2026-11-29T19:49:46.256371+00:00",
-  "finished_at": "2026-11-29T19:49:48.737199+00:00",
+  "started_at": "2026-11-29T21:41:40.805434+00:00",
+  "finished_at": "2026-11-29T21:41:44.598544+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "resolve_memory_decision",
-      "started_at": "2026-11-29T19:49:46.257513+00:00",
-      "duration_ms": 1.1,
+      "started_at": "2026-11-29T21:41:40.806976+00:00",
+      "duration_ms": 1.3,
       "output": {
         "memory_decision": {
           "outcome": "no_pending"
@@ -23,11 +23,27 @@
     {
       "step": 2,
       "node": "receive_question",
-      "started_at": "2026-11-29T19:49:46.258925+00:00",
-      "duration_ms": 0.3,
+      "started_at": "2026-11-29T21:41:40.808557+00:00",
+      "duration_ms": 0.4,
       "output": {
         "question": "¿Quién aprueba un pedido de emergencia grande?",
         "error": null
+      },
+      "next": [
+        "guard_input"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "guard_input",
+      "started_at": "2026-11-29T21:41:40.809077+00:00",
+      "duration_ms": 0.9,
+      "output": {
+        "guard": {
+          "allowed": true,
+          "scope": "dominio"
+        }
       },
       "next": [
         "recall_memory"
@@ -35,10 +51,10 @@
       "error": null
     },
     {
-      "step": 3,
+      "step": 4,
       "node": "recall_memory",
-      "started_at": "2026-11-29T19:49:46.259652+00:00",
-      "duration_ms": 2.0,
+      "started_at": "2026-11-29T21:41:40.810298+00:00",
+      "duration_ms": 1.8,
       "output": {
         "memories": []
       },
@@ -48,10 +64,10 @@
       "error": null
     },
     {
-      "step": 4,
+      "step": 5,
       "node": "plan_sources",
-      "started_at": "2026-11-29T19:49:46.261898+00:00",
-      "duration_ms": 700.3,
+      "started_at": "2026-11-29T21:41:40.812443+00:00",
+      "duration_ms": 642.8,
       "output": {
         "plan": {
           "sources": [
@@ -61,6 +77,7 @@
           "incident_status": null,
           "product": null,
           "aporta_dato": false,
+          "alcance": "dominio",
           "decided_by": "model"
         }
       },
@@ -70,10 +87,10 @@
       "error": null
     },
     {
-      "step": 5,
+      "step": 6,
       "node": "retrieve",
-      "started_at": "2026-11-29T19:49:46.962433+00:00",
-      "duration_ms": 286.0,
+      "started_at": "2026-11-29T21:41:41.455478+00:00",
+      "duration_ms": 290.5,
       "output": {
         "context": [
           {
@@ -91,21 +108,35 @@
       "error": null
     },
     {
-      "step": 6,
+      "step": 7,
       "node": "generate_answer",
-      "started_at": "2026-11-29T19:49:47.248649+00:00",
-      "duration_ms": 1473.6,
+      "started_at": "2026-11-29T21:41:41.746221+00:00",
+      "duration_ms": 2833.1,
       "output": {
-        "answer": "Según el Procedimiento de Pedido a Proveedores, un pedido de emergencia que supere 500 USD (o el equivalente en COP) requiere aprobación de Lucía Fernández, Gerente de Compras.",
+        "answer": "Según el Procedimiento de Pedido a Proveedores, un pedido de emergencia que supere 500 USD (o su equivalente en COP) requiere la aprobación de Lucía Fernández, Gerente de Compras.",
         "memory_proposal": null
+      },
+      "next": [
+        "guard_output"
+      ],
+      "error": null
+    },
+    {
+      "step": 8,
+      "node": "guard_output",
+      "started_at": "2026-11-29T21:41:44.579529+00:00",
+      "duration_ms": 0.2,
+      "output": {
+        "answer": "Según el Procedimiento de Pedido a Proveedores, un pedido de emergencia que supere 500 USD (o su equivalente en COP) requiere la aprobación de Lucía Fernández, Gerente de Compras.",
+        "output_findings": []
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Según el Procedimiento de Pedido a Proveedores, un pedido de emergencia que supere 500 USD (o el equivalente en COP) requiere aprobación de Lucía Fernández, Gerente de Compras.",
+  "answer": "Según el Procedimiento de Pedido a Proveedores, un pedido de emergencia que supere 500 USD (o su equivalente en COP) requiere la aprobación de Lucía Fernández, Gerente de Compras.",
   "error": null,
-  "checkpoints": 8,
+  "checkpoints": 10,
   "sources_used": [
     {
       "source": "agent_memory",

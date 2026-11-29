@@ -24,6 +24,8 @@ import fakeredis
 from services.agent import nodes, router
 from services.agent.memory import store as memory_store_module
 from services.agent.memory.store import MemoryStore
+from services.agent.guardrails import events as guard_events_module
+from services.agent.guardrails.events import GuardEvents
 from services.agent.graph import AgentGraphError, build_graph, compile_agent_graph
 from services.agent.runner import AgentRunError, run_agent
 from services.agent.state import AgentState
@@ -82,6 +84,7 @@ def calls(monkeypatch):
     monkeypatch.setattr(rag, "retrieve", fake_retrieve)
     monkeypatch.setattr(rag, "generate_answer_with_review", fake_generate)
     monkeypatch.setattr(memory_store_module, "_store", MemoryStore(fakeredis.FakeRedis(decode_responses=True)))
+    monkeypatch.setattr(guard_events_module, "_events", GuardEvents(fakeredis.FakeRedis(decode_responses=True)))
     monkeypatch.setattr(rag, "query", monolithic_query)
     monkeypatch.setattr(router, "plan_with_model", fake_plan)
     monkeypatch.setattr(incident_tool, "lookup_incidents", fake_incidents)
@@ -103,7 +106,8 @@ def run(question, graph, tmp_path):
 def test_graph_compiles_with_single_purpose_nodes():
     compiled = compile_agent_graph(checkpointer=InMemorySaver())
     assert set(compiled.get_graph().nodes) - {START, END} == {
-        nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.RECALL, nodes.PLAN, nodes.INCIDENTS, nodes.INVENTORY, nodes.RETRIEVE,
+        nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.GUARD_INPUT, nodes.RECALL, nodes.PLAN, nodes.INCIDENTS, nodes.INVENTORY,
+        nodes.RETRIEVE, nodes.REFUSE, nodes.CASUAL, nodes.GUARD_OUTPUT,
         nodes.GENERATE, nodes.TOOL_FALLBACK, nodes.NO_INFORMATION,
     }
 
@@ -129,7 +133,7 @@ def test_compilation_fails_clearly_on_an_edge_to_an_unknown_node():
 def test_manual_question_uses_only_the_rag(graph, calls, tmp_path):
     result = run("  ¿Cuántos puntos  para Oro? ", graph, tmp_path)
 
-    assert result.trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.RECALL, nodes.PLAN, nodes.RETRIEVE, nodes.GENERATE]
+    assert result.trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.GUARD_INPUT, nodes.RECALL, nodes.PLAN, nodes.RETRIEVE, nodes.GENERATE, nodes.GUARD_OUTPUT]
     assert result.trace.sources == ["agent_memory", "rag"] and calls["incidents"] == calls["stock"] == []
     assert calls["retrieve"] == ["¿Cuántos puntos para Oro?"]  # once, normalized
     assert calls["generate"] == [("¿Cuántos puntos para Oro?", [CHUNK])]  # retrieve's own output
@@ -139,7 +143,7 @@ def test_ticket_question_uses_only_the_incidents_tool(graph, calls, tmp_path):
     calls["plan"] = {"sources": ["incidents"], "ticket_id": 3}
     result = run("¿En qué estado está el ticket 3?", graph, tmp_path)
 
-    assert result.trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.RECALL, nodes.PLAN, nodes.INCIDENTS, nodes.GENERATE]
+    assert result.trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.GUARD_INPUT, nodes.RECALL, nodes.PLAN, nodes.INCIDENTS, nodes.GENERATE, nodes.GUARD_OUTPUT]
     assert result.trace.sources == ["agent_memory", "incidents_tool"] and calls["retrieve"] == []
     assert calls["incidents"][0].ticket_id == 3
     (_, context), = calls["generate"]
@@ -150,7 +154,7 @@ def test_question_needing_both_runs_the_tool_then_the_rag(graph, calls, tmp_path
     calls["plan"] = {"sources": ["knowledge", "incidents"], "ticket_id": 3}
     result = run("¿La incidencia 3 sigue abierta y qué dice el protocolo de desperdicio?", graph, tmp_path)
 
-    assert result.trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.RECALL, nodes.PLAN, nodes.INCIDENTS, nodes.RETRIEVE, nodes.GENERATE]
+    assert result.trace.node_order == [nodes.RESOLVE_MEMORY, nodes.RECEIVE, nodes.GUARD_INPUT, nodes.RECALL, nodes.PLAN, nodes.INCIDENTS, nodes.RETRIEVE, nodes.GENERATE, nodes.GUARD_OUTPUT]
     assert result.trace.sources == ["agent_memory", "incidents_tool", "rag"]
     (_, context), = calls["generate"]
     assert CHUNK in context and any("Incidencia #3" in block["text"] for block in context)
@@ -192,7 +196,7 @@ def test_a_failing_tool_routes_to_an_honest_fallback_without_the_model(graph, ca
     calls["incident_status"] = status
     result = run("¿En qué estado está el ticket 482?", graph, tmp_path)
 
-    assert result.trace.node_order[-1] == nodes.TOOL_FALLBACK and calls["generate"] == []
+    assert result.trace.node_order[-2:] == [nodes.TOOL_FALLBACK, nodes.GUARD_OUTPUT] and calls["generate"] == []
     assert "482" in result.answer
     assert not any(state in result.answer for state in ("Abierta", "En progreso", "Resuelta"))  # no invented state
     assert result.trace.sources_used == [{"source": "agent_memory", "node": nodes.RECALL, "outcome": "0 bloques de memoria"},
@@ -204,7 +208,7 @@ def test_failed_tool_plus_useful_manuals_answers_both_parts(graph, calls, tmp_pa
     calls["incident_status"] = "timeout"
     result = run("¿El ticket 482 sigue abierto y quién aprueba pedidos de emergencia?", graph, tmp_path)
 
-    assert result.trace.node_order[-1] == nodes.GENERATE
+    assert result.trace.node_order[-2:] == [nodes.GENERATE, nodes.GUARD_OUTPUT]
     assert result.answer.startswith("No pude confirmar el estado de la incidencia #482")
     assert result.answer.endswith("Respuesta del modelo.")
 
@@ -212,7 +216,7 @@ def test_failed_tool_plus_useful_manuals_answers_both_parts(graph, calls, tmp_pa
 def test_no_context_routes_to_the_honest_answer_without_calling_the_model(graph, calls, tmp_path):
     calls["context"] = []
     result = run("¿Cuánto cuesta el Lomo?", graph, tmp_path)
-    assert result.trace.node_order[-1] == nodes.NO_INFORMATION
+    assert result.trace.node_order[-2:] == [nodes.NO_INFORMATION, nodes.GUARD_OUTPUT]
     assert result.answer == rag.NO_INFORMATION_ANSWER and calls["generate"] == []
 
 
@@ -230,7 +234,7 @@ def test_every_transition_is_checkpointed(graph, calls, tmp_path):
     history = list(graph.get_state_history({"configurable": {"thread_id": result.run_id}}))
     after_retrieve = next(snapshot for snapshot in history if snapshot.next == (nodes.GENERATE,))
     assert after_retrieve.values["context"] == [CHUNK]  # inspectable state between nodes
-    assert len(history) == 8  # input, START and one per node (6)
+    assert len(history) == 10  # input, START and one per node (8)
 
 
 def test_a_run_can_be_paused_and_resumed_from_its_checkpoint(calls):

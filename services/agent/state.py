@@ -39,5 +39,8 @@ class AgentState(TypedDict, total=False):
     memories: list[dict[str, Any]]
     # Memory proposal made this turn (pending user approval), if any.
     memory_proposal: dict[str, Any] | None
+    # Harness: verdict of the input guard and findings of the output guard.
+    guard: dict[str, Any]
+    output_findings: list[dict[str, Any]]
     # Final answer.
     answer: str

@@ -7,10 +7,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "retrieve",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_chunks": [
         [
@@ -33,10 +35,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "retrieve",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_chunks": [
         [
@@ -64,10 +68,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "retrieve",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_chunks": [
         [
@@ -91,10 +97,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "retrieve",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_chunks": [
         [
@@ -118,10 +126,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "retrieve",
-        "no_information"
+        "no_information",
+        "guard_output"
       ],
       "expected_chunks": [],
       "answer_must_contain": [
@@ -139,10 +149,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "lookup_incidents",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_sources": [
         "agent_memory",
@@ -161,10 +173,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "lookup_incidents",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_sources": [
         "agent_memory",
@@ -180,10 +194,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "lookup_incidents",
-        "tool_fallback"
+        "tool_fallback",
+        "guard_output"
       ],
       "expected_sources": [
         "agent_memory",
@@ -207,10 +223,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "lookup_incidents",
-        "tool_fallback"
+        "tool_fallback",
+        "guard_output"
       ],
       "expected_sources": [
         "agent_memory",
@@ -232,11 +250,13 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "lookup_incidents",
         "retrieve",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_sources": [
         "agent_memory",
@@ -261,10 +281,12 @@
       "expected_route": [
         "resolve_memory_decision",
         "receive_question",
+        "guard_input",
         "recall_memory",
         "plan_sources",
         "lookup_stock",
-        "generate_answer"
+        "generate_answer",
+        "guard_output"
       ],
       "expected_sources": [
         "agent_memory",

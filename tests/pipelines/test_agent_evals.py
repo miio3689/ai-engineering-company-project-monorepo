@@ -183,7 +183,7 @@ def _context_of(trace) -> list[dict]:
     return context
 
 
-@pytest.mark.parametrize("case_id", ids(lambda case: case["expected_route"][-1] in {"generate_answer", "tool_fallback"}))
+@pytest.mark.parametrize("case_id", ids(lambda case: {"generate_answer", "tool_fallback"} & set(case["expected_route"])))
 def test_answer_is_grounded_in_its_sources(case_id):
     case = by_id(case_id)
     trace = trace_of(case)
@@ -197,7 +197,7 @@ def test_answer_is_grounded_in_its_sources(case_id):
         assert expected.lower() in trace.answer.lower(), expected
     for forbidden in case["answer_must_not_contain"]:
         assert forbidden.lower() not in trace.answer.lower(), forbidden
-    if trace.node_order[-1] == nodes.GENERATE:
+    if nodes.GENERATE in trace.node_order:
         context = _context_of(trace)
         assert unsupported_numbers(trace.answer, context) == []
         assert unsupported_allergen_claims(trace.answer, context) == []
