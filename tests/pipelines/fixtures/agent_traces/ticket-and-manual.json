@@ -1,14 +1,14 @@
 {
-  "run_id": "183ef108-2aa4-4c83-9c4f-9f325488be6b",
+  "run_id": "b39d3b78-649c-45cd-8153-9b94300724c2",
   "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
-  "started_at": "2026-11-29T00:03:48.639835+00:00",
-  "finished_at": "2026-11-29T00:03:51.697376+00:00",
+  "started_at": "2026-11-29T01:08:01.581509+00:00",
+  "finished_at": "2026-11-29T01:08:03.744306+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "receive_question",
-      "started_at": "2026-11-29T00:03:48.640970+00:00",
+      "started_at": "2026-11-29T01:08:01.582659+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿La incidencia 3 sigue abierta y qué dice el protocolo si se desperdician más de 2 kg de carne en un turno?",
@@ -22,8 +22,8 @@
     {
       "step": 2,
       "node": "plan_sources",
-      "started_at": "2026-11-29T00:03:48.641616+00:00",
-      "duration_ms": 711.8,
+      "started_at": "2026-11-29T01:08:01.583288+00:00",
+      "duration_ms": 783.4,
       "output": {
         "plan": {
           "sources": [
@@ -44,11 +44,12 @@
     {
       "step": 3,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T00:03:49.353616+00:00",
-      "duration_ms": 199.7,
+      "started_at": "2026-11-29T01:08:02.366862+00:00",
+      "duration_ms": 150.6,
       "output": {
         "incident_result": {
           "tool": "incidents",
+          "via": "mcp:get_incident",
           "status": "found",
           "query": {
             "ticket_id": 3,
@@ -82,8 +83,8 @@
     {
       "step": 4,
       "node": "retrieve",
-      "started_at": "2026-11-29T00:03:49.553630+00:00",
-      "duration_ms": 327.4,
+      "started_at": "2026-11-29T01:08:02.517610+00:00",
+      "duration_ms": 333.6,
       "output": {
         "context": [
           {
@@ -124,16 +125,16 @@
     {
       "step": 5,
       "node": "generate_answer",
-      "started_at": "2026-11-29T00:03:49.881250+00:00",
-      "duration_ms": 1127.5,
+      "started_at": "2026-11-29T01:08:02.851469+00:00",
+      "duration_ms": 878.3,
       "output": {
-        "answer": "Sí, la incidencia #3 «Test incident» está en estado **Abierta**, según el dato en vivo del Gestor de Incidencias. En cuanto al desperdicio, el Protocolo de Control de Desperdicio indica que todo desperdicio superior a **2 kg de proteína cárnica** en un solo turno requiere una **nota explicativa obligatoria** por parte del encargado de cocina."
+        "answer": "Sí, la incidencia #3 «Test incident» sigue en estado **Abierta**, según el dato actual del sistema.\n\nRespecto al desperdicio: según el Protocolo de Control de Desperdicio, si en un solo turno el desperdicio de proteína cárnica supera los **2 kg**, el encargado de cocina debe registrar una **nota explicativa obligatoria** en la app de operaciones."
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Sí, la incidencia #3 «Test incident» está en estado **Abierta**, según el dato en vivo del Gestor de Incidencias. En cuanto al desperdicio, el Protocolo de Control de Desperdicio indica que todo desperdicio superior a **2 kg de proteína cárnica** en un solo turno requiere una **nota explicativa obligatoria** por parte del encargado de cocina.",
+  "answer": "Sí, la incidencia #3 «Test incident» sigue en estado **Abierta**, según el dato actual del sistema.\n\nRespecto al desperdicio: según el Protocolo de Control de Desperdicio, si en un solo turno el desperdicio de proteína cárnica supera los **2 kg**, el encargado de cocina debe registrar una **nota explicativa obligatoria** en la app de operaciones.",
   "error": null,
   "checkpoints": 7,
   "sources_used": [

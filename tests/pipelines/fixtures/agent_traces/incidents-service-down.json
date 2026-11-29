@@ -1,14 +1,14 @@
 {
-  "run_id": "bb3e16cd-a333-447b-8dc9-80a4aa7798b7",
+  "run_id": "499c766b-10bb-4660-bc6d-1db40a7be2bf",
   "question": "¿En qué estado está el ticket 3?",
-  "started_at": "2026-11-29T00:03:45.899695+00:00",
-  "finished_at": "2026-11-29T00:03:48.638623+00:00",
+  "started_at": "2026-11-29T01:07:57.301995+00:00",
+  "finished_at": "2026-11-29T01:08:01.580763+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "receive_question",
-      "started_at": "2026-11-29T00:03:45.900701+00:00",
+      "started_at": "2026-11-29T01:07:57.303088+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿En qué estado está el ticket 3?",
@@ -22,8 +22,8 @@
     {
       "step": 2,
       "node": "plan_sources",
-      "started_at": "2026-11-29T00:03:45.901217+00:00",
-      "duration_ms": 700.6,
+      "started_at": "2026-11-29T01:07:57.303644+00:00",
+      "duration_ms": 2174.9,
       "output": {
         "plan": {
           "sources": [
@@ -43,11 +43,12 @@
     {
       "step": 3,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T00:03:46.601958+00:00",
-      "duration_ms": 2017.8,
+      "started_at": "2026-11-29T01:07:59.478782+00:00",
+      "duration_ms": 2083.3,
       "output": {
         "incident_result": {
           "tool": "incidents",
+          "via": "mcp:get_incident",
           "status": "unavailable",
           "query": {
             "ticket_id": 3,
@@ -58,7 +59,7 @@
           },
           "incidents": [],
           "total": 0,
-          "detail": "ToolUnavailable: login: ConnectError"
+          "detail": "mcp_unavailable: ExceptionGroup al llamar al servidor MCP."
         }
       },
       "next": [
@@ -69,7 +70,7 @@
     {
       "step": 4,
       "node": "tool_fallback",
-      "started_at": "2026-11-29T00:03:48.619956+00:00",
+      "started_at": "2026-11-29T01:08:01.562240+00:00",
       "duration_ms": 0.1,
       "output": {
         "answer": "No pude confirmar el estado de la incidencia #3 ahora mismo: el gestor de incidencias no respondió. Inténtalo de nuevo en unos minutos o consúltalo directamente en el gestor."

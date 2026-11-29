@@ -1,14 +1,14 @@
 {
-  "run_id": "5dc6c819-8252-45c3-9fca-d1b9bb554df1",
+  "run_id": "e4f4d8ed-4c12-4d06-a68c-889d6f48001e",
   "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
-  "started_at": "2026-11-29T00:03:35.412023+00:00",
-  "finished_at": "2026-11-29T00:03:37.470889+00:00",
+  "started_at": "2026-11-29T01:07:43.840556+00:00",
+  "finished_at": "2026-11-29T01:07:45.745402+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "receive_question",
-      "started_at": "2026-11-29T00:03:35.413156+00:00",
+      "started_at": "2026-11-29T01:07:43.841636+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿Qué casos de desperdicio se escalan directamente a Felipe Guerrero?",
@@ -22,8 +22,8 @@
     {
       "step": 2,
       "node": "plan_sources",
-      "started_at": "2026-11-29T00:03:35.413724+00:00",
-      "duration_ms": 887.2,
+      "started_at": "2026-11-29T01:07:43.842198+00:00",
+      "duration_ms": 809.4,
       "output": {
         "plan": {
           "sources": [
@@ -43,8 +43,8 @@
     {
       "step": 3,
       "node": "retrieve",
-      "started_at": "2026-11-29T00:03:36.301103+00:00",
-      "duration_ms": 356.0,
+      "started_at": "2026-11-29T01:07:44.651748+00:00",
+      "duration_ms": 378.7,
       "output": {
         "context": [
           {
@@ -64,16 +64,16 @@
     {
       "step": 4,
       "node": "generate_answer",
-      "started_at": "2026-11-29T00:03:36.657314+00:00",
-      "duration_ms": 799.1,
+      "started_at": "2026-11-29T01:07:45.030696+00:00",
+      "duration_ms": 700.3,
       "output": {
-        "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: cuando el desperdicio de proteína cárnica premium (lomo, costilla) supera los 5 kg en una semana en un mismo local, y cuando se presentan tres semanas consecutivas de merma no explicada en el mismo local."
+        "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: primero, cuando el desperdicio de proteína cárnica premium (lomo, costilla) supera los 5 kg en una semana en un mismo local. Segundo, cuando se presentan tres semanas consecutivas de merma no explicada en el mismo local."
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: cuando el desperdicio de proteína cárnica premium (lomo, costilla) supera los 5 kg en una semana en un mismo local, y cuando se presentan tres semanas consecutivas de merma no explicada en el mismo local.",
+  "answer": "Según el Protocolo de Control de Desperdicio, se escalan directamente a Felipe Guerrero dos casos: primero, cuando el desperdicio de proteína cárnica premium (lomo, costilla) supera los 5 kg en una semana en un mismo local. Segundo, cuando se presentan tres semanas consecutivas de merma no explicada en el mismo local.",
   "error": null,
   "checkpoints": 6,
   "sources_used": [

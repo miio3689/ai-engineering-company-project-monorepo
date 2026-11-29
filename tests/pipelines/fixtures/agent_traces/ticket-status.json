@@ -1,14 +1,14 @@
 {
-  "run_id": "10284772-e9b1-41c6-9c3b-91c3065893ef",
+  "run_id": "22e31e7d-e329-4ded-8bad-d17dfcb289ce",
   "question": "¿En qué estado está el ticket 3?",
-  "started_at": "2026-11-29T00:03:38.660379+00:00",
-  "finished_at": "2026-11-29T00:03:41.689566+00:00",
+  "started_at": "2026-11-29T01:07:46.736411+00:00",
+  "finished_at": "2026-11-29T01:07:52.651860+00:00",
   "status": "completed",
   "nodes": [
     {
       "step": 1,
       "node": "receive_question",
-      "started_at": "2026-11-29T00:03:38.661475+00:00",
+      "started_at": "2026-11-29T01:07:46.737655+00:00",
       "duration_ms": 0.3,
       "output": {
         "question": "¿En qué estado está el ticket 3?",
@@ -22,8 +22,8 @@
     {
       "step": 2,
       "node": "plan_sources",
-      "started_at": "2026-11-29T00:03:38.662011+00:00",
-      "duration_ms": 660.4,
+      "started_at": "2026-11-29T01:07:46.738250+00:00",
+      "duration_ms": 3539.2,
       "output": {
         "plan": {
           "sources": [
@@ -43,11 +43,12 @@
     {
       "step": 3,
       "node": "lookup_incidents",
-      "started_at": "2026-11-29T00:03:39.322598+00:00",
-      "duration_ms": 199.5,
+      "started_at": "2026-11-29T01:07:50.277627+00:00",
+      "duration_ms": 588.0,
       "output": {
         "incident_result": {
           "tool": "incidents",
+          "via": "mcp:get_incident",
           "status": "found",
           "query": {
             "ticket_id": 3,
@@ -81,16 +82,16 @@
     {
       "step": 4,
       "node": "generate_answer",
-      "started_at": "2026-11-29T00:03:39.522325+00:00",
-      "duration_ms": 2152.5,
+      "started_at": "2026-11-29T01:07:50.865943+00:00",
+      "duration_ms": 1771.4,
       "output": {
-        "answer": "Según el dato actual del sistema en el Gestor de Incidencias, la incidencia #3 «Test incident» se encuentra en estado **Abierta**. Fue creada el 2026-11-23 y su última actualización es de esa misma fecha."
+        "answer": "Según el dato en vivo del Gestor de Incidencias, la incidencia #3 «Test incident» se encuentra en estado **Abierta**. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización es de la misma fecha y hora."
       },
       "next": [],
       "error": null
     }
   ],
-  "answer": "Según el dato actual del sistema en el Gestor de Incidencias, la incidencia #3 «Test incident» se encuentra en estado **Abierta**. Fue creada el 2026-11-23 y su última actualización es de esa misma fecha.",
+  "answer": "Según el dato en vivo del Gestor de Incidencias, la incidencia #3 «Test incident» se encuentra en estado **Abierta**. Fue creada el 23 de noviembre de 2026 a las 09:48 UTC y su última actualización es de la misma fecha y hora.",
   "error": null,
   "checkpoints": 6,
   "sources_used": [
