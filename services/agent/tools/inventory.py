@@ -1,27 +1,20 @@
-"""Tool (extra): look up ingredient stock in the inventory manager (live, read-only).
+"""Agent tool: look up ingredient stock THROUGH THE BRASALAND MCP SERVER.
 
-Reads GET /inventory/products of the inventory manager built in an earlier
-milestone and keeps the products whose name or SKU matches the question.
-Single responsibility: stock only (tickets have their own tool).
+Uses the MCP server's read-only ``get_inventory_stock`` tool (it filters by
+name/SKU itself). The agent has no direct path to the inventory API any more.
 """
 
 from __future__ import annotations
 
-import unicodedata
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from services.agent.tools.api_client import (
-    ReadOnlyApiClient,
-    ToolNotFound,
-    ToolTimeout,
-    ToolUnavailable,
-    api_client,
-)
+from services.agent.mcp_client import AgentMcpClient, McpCallError, mcp_client
 
 MAX_LISTED = 10
 ToolStatus = Literal["found", "not_found", "timeout", "unavailable"]
+ERROR_STATUS: dict[str, ToolStatus] = {"not_found": "not_found", "upstream_timeout": "timeout", "mcp_timeout": "timeout"}
 
 
 class StockQuery(BaseModel):
@@ -36,7 +29,7 @@ class LocationStock(BaseModel):
 
 
 class ProductStock(BaseModel):
-    """Output: the fields GET /inventory/products exposes."""
+    """Output: the fields GET /inventory/products (and the MCP tool) exposes."""
 
     id: int
     name: str
@@ -50,40 +43,26 @@ class ProductStock(BaseModel):
 
 class StockLookupResult(BaseModel):
     tool: Literal["inventory"] = "inventory"
+    via: str = "mcp:get_inventory_stock"
     status: ToolStatus
     query: StockQuery
     products: list[ProductStock] = Field(default_factory=list)
     detail: str | None = None
 
 
-def _fold(text: str) -> str:
-    """Lowercase without accents: "Lomo de res" matches "lomo de rés"."""
-    decomposed = unicodedata.normalize("NFKD", text.lower())
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
-
-
-def matches(product: ProductStock, query: StockQuery) -> bool:
-    wanted = _fold(query.product).split()
-    haystack = _fold(f"{product.name} {product.sku}")
-    return all(word in haystack for word in wanted)
-
-
-def lookup_stock(query: StockQuery, client: ReadOnlyApiClient | None = None) -> StockLookupResult:
-    """GET the inventory manager. Never raises: failures come back as a status."""
-    client = client or api_client()
+def lookup_stock(query: StockQuery, client: AgentMcpClient | None = None) -> StockLookupResult:
+    """Call the MCP server. Never raises: failures come back as a status."""
+    client = client or mcp_client()
     try:
-        products = [ProductStock.model_validate(item) for item in client.get("/inventory/products")]
-    except ToolNotFound:
+        data = client.call("get_inventory_stock", {"product": query.product})
+        products = [ProductStock.model_validate(item) for item in data["products"]]
+    except McpCallError as exc:
+        return StockLookupResult(status=ERROR_STATUS.get(exc.code, "unavailable"), query=query, detail=f"{exc.code}: {exc.message}")
+    except (ValueError, KeyError, TypeError) as exc:
+        return StockLookupResult(status="unavailable", query=query, detail=f"respuesta inesperada: {exc}")
+    if not products:
         return StockLookupResult(status="not_found", query=query)
-    except ToolTimeout as exc:
-        return StockLookupResult(status="timeout", query=query, detail=str(exc))
-    except (ToolUnavailable, ValueError) as exc:
-        return StockLookupResult(status="unavailable", query=query, detail=f"{type(exc).__name__}: {exc}")
-
-    found = [product for product in products if matches(product, query)]
-    if not found:
-        return StockLookupResult(status="not_found", query=query)
-    return StockLookupResult(status="found", query=query, products=found[:MAX_LISTED])
+    return StockLookupResult(status="found", query=query, products=products[:MAX_LISTED])
 
 
 def stock_fact_text(result: StockLookupResult) -> str:
