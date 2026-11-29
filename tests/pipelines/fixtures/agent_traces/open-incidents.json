@@ -1,0 +1,180 @@
+{
+  "run_id": "3f9d938a-dd56-4d7d-92f0-99757784cc2e",
+  "question": "¿Qué incidencias hay abiertas ahora mismo?",
+  "started_at": "2026-11-29T00:03:41.690319+00:00",
+  "finished_at": "2026-11-29T00:03:45.130373+00:00",
+  "status": "completed",
+  "nodes": [
+    {
+      "step": 1,
+      "node": "receive_question",
+      "started_at": "2026-11-29T00:03:41.691537+00:00",
+      "duration_ms": 0.3,
+      "output": {
+        "question": "¿Qué incidencias hay abiertas ahora mismo?",
+        "error": null
+      },
+      "next": [
+        "plan_sources"
+      ],
+      "error": null
+    },
+    {
+      "step": 2,
+      "node": "plan_sources",
+      "started_at": "2026-11-29T00:03:41.692119+00:00",
+      "duration_ms": 2267.4,
+      "output": {
+        "plan": {
+          "sources": [
+            "incidents"
+          ],
+          "ticket_id": null,
+          "incident_status": "open",
+          "product": null,
+          "decided_by": "model"
+        }
+      },
+      "next": [
+        "lookup_incidents"
+      ],
+      "error": null
+    },
+    {
+      "step": 3,
+      "node": "lookup_incidents",
+      "started_at": "2026-11-29T00:03:43.959709+00:00",
+      "duration_ms": 196.3,
+      "output": {
+        "incident_result": {
+          "tool": "incidents",
+          "status": "found",
+          "query": {
+            "ticket_id": null,
+            "status": "open",
+            "category": null,
+            "branch": null,
+            "origin": null
+          },
+          "incidents": [
+            {
+              "id": 8,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-24T23:14:28.919500Z",
+              "updated_at": "2026-11-24T23:14:28.919500Z"
+            },
+            {
+              "id": 7,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-24T00:55:25.206595Z",
+              "updated_at": "2026-11-24T00:55:25.206595Z"
+            },
+            {
+              "id": 6,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T10:16:38.315284Z",
+              "updated_at": "2026-11-23T10:16:38.315284Z"
+            },
+            {
+              "id": 5,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T10:13:37.416191Z",
+              "updated_at": "2026-11-23T10:13:37.416191Z"
+            },
+            {
+              "id": 4,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T10:11:23.009500Z",
+              "updated_at": "2026-11-23T10:11:23.009500Z"
+            },
+            {
+              "id": 3,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T09:48:59.317679Z",
+              "updated_at": "2026-11-23T09:48:59.317679Z"
+            },
+            {
+              "id": 2,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T09:47:28.316222Z",
+              "updated_at": "2026-11-23T09:47:28.316222Z"
+            },
+            {
+              "id": 1,
+              "title": "Test incident",
+              "description": "Test description",
+              "category": "supply_issue",
+              "status": "open",
+              "origin": "customer",
+              "branch": "central",
+              "created_at": "2026-11-23T09:45:52.926336Z",
+              "updated_at": "2026-11-23T09:45:52.926336Z"
+            }
+          ],
+          "total": 8,
+          "detail": null
+        }
+      },
+      "next": [
+        "generate_answer"
+      ],
+      "error": null
+    },
+    {
+      "step": 4,
+      "node": "generate_answer",
+      "started_at": "2026-11-29T00:03:44.156161+00:00",
+      "duration_ms": 959.9,
+      "output": {
+        "answer": "Según el dato en vivo del Gestor de Incidencias, actualmente hay 8 incidencias abiertas, todas en la categoría \"Problema de insumos\", con origen \"Cliente\" y registradas en la sede Central (Medellín / Miami). Las más recientes son la incidencia #8, creada el 2026-11-24 a las 23:14 UTC, y la #7, creada el mismo día a las 00:55 UTC."
+      },
+      "next": [],
+      "error": null
+    }
+  ],
+  "answer": "Según el dato en vivo del Gestor de Incidencias, actualmente hay 8 incidencias abiertas, todas en la categoría \"Problema de insumos\", con origen \"Cliente\" y registradas en la sede Central (Medellín / Miami). Las más recientes son la incidencia #8, creada el 2026-11-24 a las 23:14 UTC, y la #7, creada el mismo día a las 00:55 UTC.",
+  "error": null,
+  "checkpoints": 6,
+  "sources_used": [
+    {
+      "source": "incidents_tool",
+      "node": "lookup_incidents",
+      "outcome": "found"
+    }
+  ]
+}

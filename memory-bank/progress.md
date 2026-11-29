@@ -535,3 +535,15 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Un trace JSON por corrida en `data/agent_runs/traces/`, consultable con `scripts/agent_trace.py`.
 - `POST /agent/query` convive con `/knowledge/query`: devuelve `{answer, run_id}`, 422 para una pregunta rechazada y 503 sin detalles internos.
 - Evals contra traces grabados (`scripts/record_agent_traces.py`, `tests/pipelines/fixtures/agent_traces/`): 23 en `tests/pipelines/test_agent_evals.py` (ruta, orden y anclaje en el BRIEFING) y 15 tests unitarios en `tests/pipelines/test_agent_graph.py`. La suite completa (135) sigue pasando, incluidos los tests RAG.
+
+## Agente de Soporte con LangGraph, Parte 2: herramientas fuera del RAG
+
+- Tools de solo lectura en `services/agent/tools/`, sobre los servicios ya construidos:
+  - `lookup_incidents`: `GET /api/incidents/{id}` y `GET /api/incidents?status=…`.
+  - `lookup_stock` (extra): `GET /inventory/products`.
+  - Contratos tipados (`IncidentQuery`/`IncidentLookupResult` y `StockQuery`/`StockLookupResult`), con los mismos campos que las APIs.
+  - Timeout de 4 s, auth con una cuenta de servicio desde el entorno (`AGENT_API_EMAIL` / `AGENT_API_PASSWORD`) y cliente que solo expone GET.
+- Router `plan_sources` (`services/agent/router.py`): el modelo decide RAG, incidencias, inventario o varios, y las reglas fijas actúan de respaldo.
+- Condición `next_step`: recorre las fuentes y termina en `generate_answer`, en `tool_fallback` (respuesta honesta sin modelo cuando una tool falla o no encuentra) o en `no_information`.
+- El trace añade `sources_used`: las fuentes usadas, en orden y con su resultado.
+- Evals: 12 casos grabados en vivo, incluido uno con el servicio de incidencias caído. 71 evals en `tests/pipelines/test_agent_evals.py`, 13 tests de tools contra la ruta real de incidencias y 25 del grafo. La suite completa (206) pasa.

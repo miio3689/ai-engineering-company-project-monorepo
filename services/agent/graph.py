@@ -1,11 +1,16 @@
 """The support agent as a LangGraph state machine.
 
-    START -> receive_question --valid--> retrieve --has_context--> generate_answer -> END
-                     |                       \\--no_context---> no_information  -> END
-                     \\--rejected--> END
+    START -> receive_question --rejected--> END
+                    |valid
+                    v
+              plan_sources --next_step--> lookup_incidents / lookup_stock / retrieve
+                                              |  (each one -> next_step again)
+                                              v
+                    generate_answer | tool_fallback | no_information -> END
 
-Edges after receive_question and retrieve are conditional (exit conditions of
-the state), not a fixed sequence. ``compile_agent_graph`` compiles it before
+``next_step`` is the single exit condition after planning and after every
+source: it visits the planned sources in order (live tools first, then the
+RAG) and then picks how to answer. ``compile_agent_graph`` compiles it before
 any run and fails with ``AgentGraphError`` on a structural problem.
 """
 
@@ -34,21 +39,32 @@ class AgentGraphError(RuntimeError):
 def build_graph() -> StateGraph:
     graph = StateGraph(AgentState)
     graph.add_node(nodes.RECEIVE, nodes.receive_question)
+    graph.add_node(nodes.PLAN, nodes.plan_sources)
+    graph.add_node(nodes.INCIDENTS, nodes.lookup_incidents)
+    graph.add_node(nodes.INVENTORY, nodes.lookup_stock)
     graph.add_node(nodes.RETRIEVE, nodes.retrieve_context)
     graph.add_node(nodes.GENERATE, nodes.generate)
+    graph.add_node(nodes.TOOL_FALLBACK, nodes.tool_fallback)
     graph.add_node(nodes.NO_INFORMATION, nodes.no_information)
 
     graph.add_edge(START, nodes.RECEIVE)
-    graph.add_conditional_edges(
-        nodes.RECEIVE, nodes.after_receive, {"valid": nodes.RETRIEVE, "rejected": END}
-    )
-    graph.add_conditional_edges(
-        nodes.RETRIEVE,
-        nodes.after_retrieve,
-        {"has_context": nodes.GENERATE, "no_context": nodes.NO_INFORMATION},
-    )
-    graph.add_edge(nodes.GENERATE, END)
-    graph.add_edge(nodes.NO_INFORMATION, END)
+    graph.add_conditional_edges(nodes.RECEIVE, nodes.after_receive, {"valid": nodes.PLAN, "rejected": END})
+
+    # After planning and after each source, next_step decides where to go. Sources
+    # run in a fixed order (incidents, inventory, manuals), so each node only
+    # declares the destinations that can really follow it.
+    answers = [nodes.GENERATE, nodes.TOOL_FALLBACK, nodes.NO_INFORMATION]
+    # The plan always has at least one source, so plan_sources never goes straight to an answer.
+    following = {
+        nodes.PLAN: [nodes.INCIDENTS, nodes.INVENTORY, nodes.RETRIEVE],
+        nodes.INCIDENTS: [nodes.INVENTORY, nodes.RETRIEVE, *answers],
+        nodes.INVENTORY: [nodes.RETRIEVE, *answers],
+        nodes.RETRIEVE: answers,
+    }
+    for node, destinations in following.items():
+        graph.add_conditional_edges(node, nodes.next_step, destinations)
+    for node in answers:
+        graph.add_edge(node, END)
     return graph
 
 
