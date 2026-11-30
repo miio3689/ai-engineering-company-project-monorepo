@@ -590,3 +590,22 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Observabilidad: eventos con su tipo de fallo (`structural`, `content`, `security`) en el Redis Stream `agent_guard:events`. Resumen en `GET /agent/guardrails/summary` y `scripts/guardrail_summary.py`.
 - Tests deterministas: 71 en `tests/pipelines/test_guardrails.py`. Suite completa: 332.
 - Evidencia en vivo: `docs/agent-guardrails/evidence.md`. Diseño: `docs/agent-guardrails/guardrails-design.md`.
+
+## Flujo agéntico de RFPs, Parte 1: recepción y enrutamiento (Hito 9)
+
+- UI en modo ticket en `uis/backoffice` (`/rfp`, enlace "RFPs" en la navegación): sube el PDF, lista los tickets y consulta su estado cada 3 s mientras alguno está en `analizando`. Muestra los metadatos, la legibilidad y, por departamento, qué pedir y a quién.
+- Mismo API (`services/api/routes/rfp.py`): `POST /rfp/tickets` valida el PDF, lo guarda en `data/raw/rfp/<ticket_id>.pdf`, crea el ticket y responde `202`; además `GET /rfp/tickets` y `GET /rfp/tickets/{id}`. El pipeline corre en el worker de Celery existente (`services/async_tasks/rfp_tasks.py`, con reintentos y DLQ).
+- Grafo LangGraph dedicado en `data/pipelines/rfp_intake/` (no toca el grafo CX):
+  - `convert_pdf` (MarkItDown + `py-readability-metrics`) → `classify` → `discard` | `extract_metadata`.
+  - Después `orchestrate` → `department_worker`, uno por departamento y en paralelo con `Send` → `synthesize` → `handoff`.
+- PostgreSQL (Supabase) vía SQLModel: `rfp_ticket`, `rfp_metadata` (incluye el Markdown y la legibilidad), `rfp_department_section` (`key_aspects`) y `rfp_handoff` (contrato con la Parte 2: `ticket_id` + payload del synthesizer, `target_stage=generando_borrador`).
+- Departamentos y criterios del BRIEFING:
+  - `marketing` siempre; `operaciones` y `procurement` en todo servicio de comida.
+  - `training` solo con evidencia; las áreas desconocidas pasan a Marketing.
+  - Ninguna cifra que no esté en la RFP; aviso de aprobación de la CEO por encima de 50.000 USD/año.
+- CLI `scripts/rfp_intake.py` (`list`, `show`, `reprocess`, `handoffs`). Diseño y contrato: `data/pipelines/rfp_intake/README.md`.
+- Tests: 29 en `tests/pipelines/test_rfp_intake.py` (clasificador, worker, orquestador, synthesizer, grafo con SQLite y API) y 6 de UI en `uis/backoffice/tests/rfp.test.mjs`. Suite completa de Python: 361; typecheck, lint y build del backoffice OK.
+- Verificación en vivo (Docker + Supabase + modelo 4Geeks) con los PDF del BRIEFING subidos por la UI:
+  - `brasaland-request-1.pdf` (Sunset Bay Resorts): `analisis_completo` con los cuatro departamentos y aprobación de la CEO (75.000 USD/año).
+  - `brasaland-request-2.pdf` (Andes Tech Solutions): `analisis_completo` con `marketing`, `operaciones` y `procurement`, sin `training` y con el presupuesto como dato faltante.
+  - `brasaland-request-3.pdf` (franquicia): `descartado`.

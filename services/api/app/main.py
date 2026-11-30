@@ -29,6 +29,7 @@ from services.api.routes.incidents import router as incidents_router  # noqa: E4
 from services.api.routes.inventory import router as inventory_router  # noqa: E402
 from services.api.routes.knowledge import router as knowledge_router  # noqa: E402
 from services.api.routes.agent import router as agent_router  # noqa: E402
+from services.api.routes.rfp import router as rfp_router  # noqa: E402
 from services.api.routes.profiles import router as profiles_router  # noqa: E402
 from services.api.routes.suppliers import router as suppliers_router  # noqa: E402
 from services.api.routes.telemetry import router as telemetry_router  # noqa: E402
@@ -84,6 +85,7 @@ app.include_router(reporting_router)
 app.include_router(tasks_router)
 app.include_router(knowledge_router)
 app.include_router(agent_router)
+app.include_router(rfp_router)
 allowed_origins = [
     origin.strip()
     for origin in os.getenv(

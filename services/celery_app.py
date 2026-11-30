@@ -28,7 +28,7 @@ celery_app = Celery(
     "brasaland",
     broker=REDIS_URL,
     backend=REDIS_URL,
-    include=["services.async_tasks.pipeline_tasks"],
+    include=["services.async_tasks.pipeline_tasks", "services.async_tasks.rfp_tasks"],
 )
 
 celery_app.conf.update(
