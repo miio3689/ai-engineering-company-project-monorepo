@@ -28,3 +28,6 @@ data/agent_runs/
 
 # MCP server audit log (one JSON line per tool call).
 data/mcp_runs/
+
+# RFP intake (Hito 9): uploaded client PDFs and their Markdown are runtime artefacts.
+data/raw/rfp/
