@@ -538,3 +538,37 @@ def test_a_signature_menu_always_activates_training_even_if_the_model_omits_it()
     standard = agents.plan_assignments({"departamentos": []}, agents.split_paragraphs(INFORMAL_RFP),
                                        {"service_type": "catering_recurrente"})
     assert "training" not in [a["department_id"] for a in standard["assignments"]]
+
+
+# ------------------------------------------------- real-time notification (SSE)
+
+
+def test_a_valid_rfp_is_announced_once_in_real_time_and_a_discarded_one_never(db, monkeypatch):
+    import fakeredis
+
+    from data.pipelines import realtime_events
+
+    redis_client = fakeredis.FakeRedis()
+    realtime_events.set_client(redis_client)
+    try:
+        fake_agents(monkeypatch, FORMAL_RFP, model_answer())
+        ticket = upload()
+        graph.run_ticket(ticket.ticket_id)
+        graph.run_ticket(ticket.ticket_id)  # reprocessed: must not be announced twice
+
+        entries = redis_client.xrange(realtime_events.STREAM)
+        assert len(entries) == 1
+        fields = {k.decode(): v.decode() for k, v in entries[0][1].items()}
+        assert fields["event"] == "rfp_ticket_created"
+        payload = json.loads(fields["data"])
+        assert payload["ticket_id"] == ticket.ticket_id and payload["rfp_id"] == ticket.rfp_id
+        assert payload["status"] == "analizando"  # announced while the flow starts processing it
+        assert (payload["client_name"], payload["location"], payload["service_type"]) == (
+            "Sunset Bay Resorts", "Florida", "concesion")
+
+        fake_agents(monkeypatch, FRANCHISE, model_answer(es_rfp=False, tipo_documento="consulta_franquicia", tipo_servicio=None))
+        discarded = upload()
+        assert graph.run_ticket(discarded.ticket_id) == "descartado"
+        assert redis_client.xlen(realtime_events.STREAM) == 1  # a non-RFP never notifies
+    finally:
+        realtime_events.set_client(None)
