@@ -3,6 +3,7 @@ import { API_CONNECTION_MESSAGE, API_UNAVAILABLE_MESSAGE } from "@/services/api-
 import { accessTokenExpired, track } from "@/services/telemetry";
 
 export const ACCESS_TOKEN_KEY = "access_token";
+export const SESSION_EXPIRED_MESSAGE = "Tu sesión ha caducado o no es válida. Inicia sesión de nuevo.";
 
 export async function apiRequest(
   path: string,
@@ -64,7 +65,7 @@ export async function apiRequest(
         window.location.assign("/login");
       }
     }
-    throw new Error("Tu sesión ha caducado o no es válida. Inicia sesión de nuevo.");
+    throw new Error(SESSION_EXPIRED_MESSAGE);
   }
 
   return response;

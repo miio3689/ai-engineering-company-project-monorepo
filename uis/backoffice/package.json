@@ -12,7 +12,8 @@
     "test:telemetry": "node --test tests/telemetry.test.mjs tests/inventory-telemetry.test.mjs tests/telemetry-report.test.mjs",
     "test:reporting": "node --test tests/business-performance.test.mjs",
     "test:knowledge": "node --test tests/knowledge.test.mjs",
-    "test:rfp": "node --test tests/rfp.test.mjs"
+    "test:rfp": "node --test tests/rfp.test.mjs",
+    "test:realtime": "node --test tests/realtime-events.test.mjs"
   },
   "dependencies": {
     "next": "16.3.0",

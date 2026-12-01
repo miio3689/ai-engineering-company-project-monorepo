@@ -666,3 +666,26 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Verificación en vivo (Docker + Supabase + modelo 4Geeks):
   - `brasaland-request-1.pdf` con `scripts/rfp_e2e.py`: 4 departamentos, cambios pedidos por Camila, 4 aprobaciones, CEO, documento final y `terminado` en 143 s, con 100 nodos trazados.
   - `brasaland-request-2.pdf` por el camino de Celery (Parte 1 → 2 → 3 encadenadas solas): procurement aprobada mientras marketing y operaciones seguían en pausa, documento final y `terminado`.
+
+## Sistemas en Tiempo Real, Parte 1: notificaciones SSE de tickets de RFP
+
+- `GET /events/stream` en el API existente (`services/api/routes/events.py`): SSE protegido con el mismo JWT del backoffice.
+  - Evento con nombre `rfp_ticket_created` y payload plano con los campos del ticket (`ticket_id`, `rfp_id`, `client_name`, `location`, `service_type`, `status = analizando`, `created_at`).
+  - Eventos de control `stream_open` y `resync`, `: keep-alive` cada 15 s y `retry: 3000`. Responde 503 si Redis está caído.
+- Productor: el grafo de la Parte 1 publica tras `extract_metadata` (RFP válida, ticket en `analizando`), una sola vez por ticket, en el Redis Stream `brasaland:realtime_events` (`data/pipelines/realtime_events.py`). Los documentos descartados no notifican.
+- Recuperación: replay por `Last-Event-ID` (ids del stream); si el hueco supera el stream, `resync` y recarga de la lista. Deduplicación por `ticket_id`.
+- UI `/rfp`:
+  - `fetch` + `ReadableStream` con JWT (no `EventSource`), con backoff de 1 s a 30 s y jitter.
+  - Tarjeta índigo "Nueva RFP · requiere procesamiento", etiqueta "Nueva" en la lista e indicador En vivo / Reconectando.
+  - El ticket entra en la lista sin recargar ni volver a pedirla.
+- Sin llamadas a modelos ni agentes. Diseño, verificación y preguntas de diseño: `docs/realtime/sse-notifications.md`.
+- Tests:
+  - 10 del endpoint en `tests/realtime/test_sse_events.py`.
+  - 1 de emisión desde el grafo.
+  - 5 de UI en `uis/backoffice/tests/realtime-events.test.mjs`.
+  - Suite de Python: 428.
+- Verificado en vivo (Docker + Celery + Redis):
+  - 401 sin JWT y CORS con `Last-Event-ID`.
+  - Evento real 16 s después de subir `brasaland-request-2.pdf`.
+  - Replay con `Last-Event-ID`.
+  - Pendiente: la comprobación manual en el navegador.
