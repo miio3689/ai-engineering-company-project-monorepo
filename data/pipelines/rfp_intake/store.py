@@ -17,12 +17,16 @@ from data.pipelines.rfp_intake.models import (
     ADDED_COLUMNS,
     RFP_TABLES,
     STATUS_ANALYZING,
+    ApprovalDecision,
     ApprovalHandoff,
+    ArbitrationRecord,
     DepartmentSection,
+    FinalDocument,
     RfpHandoff,
     RfpMetadata,
     RfpTicket,
     SectionIteration,
+    TraceEvent,
     utcnow,
 )
 
@@ -112,6 +116,8 @@ def update_ticket(ticket_id: str, **fields: Any) -> None:
 def reset_for_run(ticket_id: str) -> None:
     """A (re)run starts clean: status analizando, no error, no previous results."""
     with session() as db:
+        _delete_part3(db, ticket_id)
+        db.exec(delete(TraceEvent).where(TraceEvent.ticket_id == ticket_id))
         db.exec(delete(SectionIteration).where(SectionIteration.ticket_id == ticket_id))
         db.exec(delete(ApprovalHandoff).where(ApprovalHandoff.ticket_id == ticket_id))
         db.exec(delete(DepartmentSection).where(DepartmentSection.ticket_id == ticket_id))
@@ -246,6 +252,8 @@ def release_handoff(ticket_id: str) -> None:
 def reset_proposal(ticket_id: str) -> None:
     """A (re)run of Part 2 starts clean: no drafts, evaluations or Part 3 handoff."""
     with session() as db:
+        _delete_part3(db, ticket_id)
+        db.exec(delete(TraceEvent).where(TraceEvent.ticket_id == ticket_id, TraceEvent.part >= 2))
         db.exec(delete(SectionIteration).where(SectionIteration.ticket_id == ticket_id))
         db.exec(delete(ApprovalHandoff).where(ApprovalHandoff.ticket_id == ticket_id))
         for section in db.exec(select(DepartmentSection).where(DepartmentSection.ticket_id == ticket_id)):
@@ -298,3 +306,118 @@ def save_approval_handoff(ticket_id: str, payload: dict[str, Any]) -> None:
 def get_approval_handoff(ticket_id: str) -> ApprovalHandoff | None:
     with session() as db:
         return db.get(ApprovalHandoff, ticket_id)
+
+
+# ------------------------------------------------- Part 3: approval and closing
+
+
+def _delete_part3(db: Session, ticket_id: str) -> None:
+    db.exec(delete(ApprovalDecision).where(ApprovalDecision.ticket_id == ticket_id))
+    db.exec(delete(ArbitrationRecord).where(ArbitrationRecord.ticket_id == ticket_id))
+    db.exec(delete(FinalDocument).where(FinalDocument.ticket_id == ticket_id))
+
+
+def claim_approval_handoff(ticket_id: str) -> ApprovalHandoff | None:
+    """Take the Part 2 handoff (pendiente -> tomado) atomically; None if nothing to take."""
+    with session() as db:
+        result = db.execute(
+            update(ApprovalHandoff)
+            .where(ApprovalHandoff.ticket_id == ticket_id, ApprovalHandoff.status == "pendiente")
+            .values(status="tomado", consumed_at=utcnow())
+        )
+        db.commit()
+        if result.rowcount != 1:
+            return None
+        return db.get(ApprovalHandoff, ticket_id)
+
+
+def release_approval_handoff(ticket_id: str) -> None:
+    with session() as db:
+        db.execute(
+            update(ApprovalHandoff).where(ApprovalHandoff.ticket_id == ticket_id).values(status="pendiente", consumed_at=None)
+        )
+        db.commit()
+
+
+def reset_approvals(ticket_id: str) -> None:
+    """A (re)start of Part 3: no decisions, arbitrations, final document or Part 3 trace."""
+    with session() as db:
+        _delete_part3(db, ticket_id)
+        db.exec(delete(TraceEvent).where(TraceEvent.ticket_id == ticket_id, TraceEvent.part == 3))
+        for section in db.exec(select(DepartmentSection).where(DepartmentSection.ticket_id == ticket_id)):
+            section.approval_status = "pendiente"
+            section.approver = None
+            section.approved_at = None
+            section.approval_requested_at = None
+            section.approval_comments = None
+            section.change_rounds = 0
+            section.updated_at = utcnow()
+            db.add(section)
+        db.commit()
+
+
+def get_section(ticket_id: str, department_id: str) -> DepartmentSection | None:
+    with session() as db:
+        return db.exec(
+            select(DepartmentSection).where(
+                DepartmentSection.ticket_id == ticket_id, DepartmentSection.department_id == department_id
+            )
+        ).first()
+
+
+def record_decision(ticket_id: str, department_id: str, **fields: Any) -> None:
+    with session() as db:
+        db.add(ApprovalDecision(ticket_id=ticket_id, department_id=department_id, **fields))
+        db.commit()
+
+
+def get_decisions(ticket_id: str) -> list[ApprovalDecision]:
+    with session() as db:
+        return list(
+            db.exec(select(ApprovalDecision).where(ApprovalDecision.ticket_id == ticket_id).order_by(ApprovalDecision.id))
+        )
+
+
+def record_arbitration(ticket_id: str, **fields: Any) -> None:
+    with session() as db:
+        db.add(ArbitrationRecord(ticket_id=ticket_id, **fields))
+        db.commit()
+
+
+def get_arbitrations(ticket_id: str) -> list[ArbitrationRecord]:
+    with session() as db:
+        return list(
+            db.exec(select(ArbitrationRecord).where(ArbitrationRecord.ticket_id == ticket_id).order_by(ArbitrationRecord.id))
+        )
+
+
+def save_final_document(document: FinalDocument) -> bool:
+    """Insert the final document once. False if it already exists (another run made it)."""
+    from sqlalchemy.exc import IntegrityError
+
+    with session() as db:
+        if db.get(FinalDocument, document.ticket_id) is not None:
+            return False
+        db.add(document)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            return False
+        return True
+
+
+def get_final_document(ticket_id: str) -> FinalDocument | None:
+    with session() as db:
+        return db.get(FinalDocument, ticket_id)
+
+
+def add_trace_event(**fields: Any) -> None:
+    with session() as db:
+        db.add(TraceEvent(**fields))
+        db.commit()
+
+
+def get_trace(ticket_id: str) -> list[TraceEvent]:
+    with session() as db:
+        return list(db.exec(select(TraceEvent).where(TraceEvent.ticket_id == ticket_id).order_by(TraceEvent.id)))

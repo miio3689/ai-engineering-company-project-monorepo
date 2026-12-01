@@ -127,6 +127,10 @@ class DepartmentSection(SQLModel, table=True):
     approval_status: str = "pendiente"
     approver: str | None = None
     approved_at: datetime | None = None
+    # Part 3: human-in-the-loop review of the section.
+    approval_requested_at: datetime | None = None  # KPI: time to approval per department
+    approval_comments: str | None = Field(default=None, sa_column=Column(Text))
+    change_rounds: int | None = None  # request_changes rounds used (human or forced by arbitration)
     updated_at: datetime = Field(default_factory=utcnow)
 
 
@@ -196,6 +200,78 @@ SECTION_EVALUATING = "evaluando"
 SECTION_PASSED = "evaluacion_superada"
 SECTION_HUMAN_REVIEW = "needs_human_review"
 
+class ApprovalDecision(SQLModel, table=True):
+    """Every human (or arbiter-forced) decision of Part 3, in order: the approval audit."""
+
+    __tablename__ = "rfp_approval_decision"
+
+    id: int | None = Field(default=None, primary_key=True)
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", index=True)
+    department_id: str  # a BRIEFING department_id, or "ceo"
+    decision: str  # aprobar | solicitar_cambios | rechazar
+    approver: str  # the named owner of the BRIEFING (or the CEO)
+    decided_by: str | None = None  # backoffice user that clicked, or "arbitraje:<trigger>"
+    comments: str | None = Field(default=None, sa_column=Column(Text))
+    forced_by_trigger: str | None = None  # set when the arbitration node forced it
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ArbitrationRecord(SQLModel, table=True):
+    """One firing of a BRIEFING §7 conflict trigger and how its fixed arbiter resolved it."""
+
+    __tablename__ = "rfp_arbitration"
+
+    id: int | None = Field(default=None, primary_key=True)
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", index=True)
+    trigger_id: str  # cost-vs-feasibility | setup-sla-breach | ceo-threshold
+    arbiter: str
+    resolution: str
+    departments: list[str] = Field(default_factory=list, sa_column=Column(JSON))
+    details: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    round: int = 1
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class FinalDocument(SQLModel, table=True):
+    """The agreed proposal (BRIEFING §2.3 FinalDocument), generated only after every sign-off."""
+
+    __tablename__ = "rfp_final_document"
+
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", primary_key=True)
+    sections: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    total_estimated_value: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    content: str = Field(sa_column=Column(Text))  # Markdown, ready for Marketing
+    file_path: str | None = None
+    generated_at: datetime = Field(default_factory=utcnow)
+
+
+class TraceEvent(SQLModel, table=True):
+    """One node execution of any RFP graph (Parts 1-3): agent, input, output, timestamp."""
+
+    __tablename__ = "rfp_trace_event"
+
+    id: int | None = Field(default=None, primary_key=True)
+    ticket_id: str = Field(index=True)
+    part: int
+    thread_id: str | None = None
+    node: str
+    agent: str
+    input: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    output: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    error: str | None = Field(default=None, sa_column=Column(Text))
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+# Part 3 statuses of the ticket.
+STATUS_AWAITING_APPROVAL = "esperando_aprobación"
+STATUS_DONE = "terminado"
+
+# Section review states of Part 3 (generation_status keeps the Part 2 values while drafting).
+SECTION_AWAITING_APPROVAL = "esperando_aprobacion"
+APPROVAL_PENDING = "pendiente"
+APPROVAL_APPROVED = "aprobado"
+APPROVAL_REJECTED = "rechazado"
+
 RFP_TABLES = [
     RfpTicket.__table__,
     RfpMetadata.__table__,
@@ -203,6 +279,10 @@ RFP_TABLES = [
     RfpHandoff.__table__,
     SectionIteration.__table__,
     ApprovalHandoff.__table__,
+    ApprovalDecision.__table__,
+    ArbitrationRecord.__table__,
+    FinalDocument.__table__,
+    TraceEvent.__table__,
 ]
 
 # Columns added to tables that Part 1 already created in Supabase (create_all does not alter).
@@ -211,5 +291,8 @@ ADDED_COLUMNS: dict[str, dict[str, str]] = {
         "generation_status": "VARCHAR",
         "iterations": "INTEGER",
         "price_items": "JSON",
+        "approval_requested_at": "TIMESTAMP WITH TIME ZONE",
+        "approval_comments": "TEXT",
+        "change_rounds": "INTEGER",
     },
 }
