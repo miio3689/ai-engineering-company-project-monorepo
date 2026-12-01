@@ -224,6 +224,18 @@ def claim_handoff(ticket_id: str) -> RfpHandoff | None:
         return db.get(RfpHandoff, ticket_id)
 
 
+def transition_status(ticket_id: str, from_status: str, to_status: str, *, stage: str) -> bool:
+    """Move the ticket only if it is still in ``from_status`` (atomic). True if this call moved it."""
+    with session() as db:
+        result = db.execute(
+            update(RfpTicket)
+            .where(RfpTicket.ticket_id == ticket_id, RfpTicket.status == from_status)
+            .values(status=to_status, stage=stage, updated_at=utcnow())
+        )
+        db.commit()
+        return result.rowcount == 1
+
+
 def release_handoff(ticket_id: str) -> None:
     """A failed Part 2 run gives the handoff back, so a retry can take it again."""
     with session() as db:

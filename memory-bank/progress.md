@@ -632,9 +632,9 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Estados del ticket: `generando_borrador` → `en_evaluación` → `needs_human_review` si alguna sección agota las iteraciones. Si todas pasan, queda en `en_evaluación` con `stage = listo_para_aprobacion`. Una sección `needs_human_review` conserva su último borrador y su evaluación y va igualmente a la Parte 3.
 - UI `/rfp`: borrador por departamento, resultado de cada evaluador, reglas incumplidas, historial del ciclo, aviso de borrador provisional y handoff a la Parte 3.
 - Tests:
-  - 32 en `tests/pipelines/test_rfp_proposal.py`: generadores, evaluadores, fallo de cumplimiento anclado a la regla de 10 días hábiles, ciclo con reintento, límite de iteraciones, API y enrutamiento desde la Parte 1.
+  - 33 en `tests/pipelines/test_rfp_proposal.py`: generadores, evaluadores, fallo de cumplimiento anclado a la regla de 10 días hábiles, ciclo con reintento, límite de iteraciones, transición de estado atómica con escritores concurrentes, API y enrutamiento desde la Parte 1.
   - 8 de UI.
-  - Suite completa de Python: 393; typecheck, lint y build del backoffice OK.
+  - Suite completa de Python: 394, también en un contenedor Linux limpio como el CI; typecheck, lint y build del backoffice OK.
 - Verificación en vivo (Docker + Supabase + modelo 4Geeks) con los tickets de los PDF del BRIEFING:
   - `brasaland-request-2.pdf`: las 3 secciones pasan (1,33 iteraciones de media). El ticket queda en `en_evaluación` / `listo_para_aprobacion`.
   - `brasaland-request-1.pdf`: marketing, operaciones y training pasan. Procurement supone un volumen que la RFP no da, agota las 3 iteraciones y queda `needs_human_review`, incluida en el handoff a la Parte 3.

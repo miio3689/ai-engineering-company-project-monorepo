@@ -106,9 +106,9 @@ def generate(state: SectionState) -> dict[str, Any]:
 
 
 def _ticket_evaluating(ticket_id: str) -> None:
-    ticket = store.get_ticket(ticket_id)
-    if ticket is not None and ticket.status == STATUS_DRAFTING:
-        store.update_ticket(ticket_id, status=STATUS_EVALUATING, stage="evaluando")
+    # Several departments reach this point at the same time: the conditional
+    # UPDATE lets exactly one of them move the ticket (no read-then-write race).
+    store.transition_status(ticket_id, STATUS_DRAFTING, STATUS_EVALUATING, stage="evaluando")
 
 
 def eval_readability(state: SectionState) -> dict[str, Any]:

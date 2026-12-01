@@ -292,11 +292,25 @@ def test_all_sections_pass_first_time_and_go_to_part3(db, monkeypatch):
     monkeypatch.setattr(llm, "chat_json", model)
     ticket_id = analysed_ticket()
     statuses = []
-    original = store.update_ticket
-    monkeypatch.setattr(store, "update_ticket", lambda tid, **f: statuses.append(f.get("status")) or original(tid, **f))
+    original_update, original_transition = store.update_ticket, store.transition_status
+
+    def spy_update(tid, **fields):
+        statuses.append(fields.get("status"))
+        return original_update(tid, **fields)
+
+    def spy_transition(tid, from_status, to_status, **kwargs):
+        moved = original_transition(tid, from_status, to_status, **kwargs)
+        if moved:
+            statuses.append(to_status)
+        return moved
+
+    monkeypatch.setattr(store, "update_ticket", spy_update)
+    monkeypatch.setattr(store, "transition_status", spy_transition)
 
     assert proposal_graph.run_proposal(ticket_id) == "en_evaluación"
 
+    # Three departments finish their first draft at the same time: the ticket moves
+    # to en_evaluación exactly once (atomic transition), then the final status.
     assert [s for s in statuses if s] == ["generando_borrador", "en_evaluación", "en_evaluación"]
     ticket = store.get_ticket(ticket_id)
     assert ticket.status == "en_evaluación" and ticket.stage == "listo_para_aprobacion"
@@ -458,3 +472,23 @@ def test_client_figures_derived_from_the_rfp_are_not_invented_and_thousands_stay
 def test_internal_approval_aspects_are_not_required_in_the_client_text():
     aspects = [{"aspecto": "Aprobación de la CEO"}, {"aspecto": "Plan de personal estacional"}]
     assert [a["aspecto"] for a in evaluation.client_facing_aspects(aspects)] == ["Plan de personal estacional"]
+
+
+def test_only_one_concurrent_writer_moves_the_ticket_to_evaluation(db):
+    ticket_id = analysed_ticket()
+    store.update_ticket(ticket_id, status="generando_borrador")
+    results = []
+    threads = [
+        threading.Thread(
+            target=lambda: results.append(
+                store.transition_status(ticket_id, "generando_borrador", "en_evaluación", stage="evaluando")
+            )
+        )
+        for _ in range(4)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert sorted(results) == [False, False, False, True]
+    assert store.get_ticket(ticket_id).status == "en_evaluación"
