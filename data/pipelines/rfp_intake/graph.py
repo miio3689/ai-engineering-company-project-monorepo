@@ -30,6 +30,7 @@ from typing import Annotated, Any, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
+from data.pipelines import realtime_events
 from data.pipelines.rfp_intake import agents, conversion, store
 from data.pipelines.rfp_intake.tracing import traced
 from data.pipelines.rfp_intake.departments import DEPARTMENTS, OWNER_DEPARTMENT, SERVICE_TYPES
@@ -124,7 +125,24 @@ def extract_metadata(state: IntakeState) -> dict[str, Any]:
         volume={**metadata["volume"], "requisitos_especiales": metadata["special_requirements"]},
         missing_fields=metadata["missing_fields"],
     )
+    announce_new_ticket(state["ticket_id"], metadata)
     return {"metadata": metadata}
+
+
+def announce_new_ticket(ticket_id: str, metadata: dict[str, Any]) -> None:
+    """Real-time notification (SSE): a valid RFP ticket entered the flow with status analizando.
+
+    Published once per ticket (retries and re-processing never announce it
+    again) and never blocking: if Redis is down the flow goes on.
+    """
+    ticket = store.get_ticket(ticket_id)
+    if ticket is None:
+        return
+    realtime_events.publish(
+        realtime_events.RFP_TICKET_CREATED,
+        realtime_events.rfp_ticket_created_payload(ticket, metadata),
+        once_key=f"{realtime_events.RFP_TICKET_CREATED}:{ticket_id}",
+    )
 
 
 def orchestrate(state: IntakeState) -> dict[str, Any]:
