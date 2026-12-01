@@ -22,7 +22,7 @@ registerHooks({
   },
 });
 
-const { uploadRfp, validateRfpFile, listRfpTickets, isTicketInProgress, RFP_UNAVAILABLE_MESSAGE, MAX_RFP_BYTES } =
+const { uploadRfp, validateRfpFile, listRfpTickets, isTicketInProgress, generateRfpProposal, RFP_UNAVAILABLE_MESSAGE, MAX_RFP_BYTES } =
   await import("../services/rfp.ts");
 const { INVALID_API_RESPONSE_MESSAGE } = await import("../services/api-errors.ts");
 
@@ -97,4 +97,21 @@ test("solo un ticket analizando sin error se considera en curso", () => {
   assert.equal(isTicketInProgress({ status: "analizando", error: "Fallo" }), false);
   assert.equal(isTicketInProgress({ status: "analisis_completo", error: null }), false);
   assert.equal(isTicketInProgress({ status: "descartado", error: null }), false);
+});
+
+test("Parte 2: los estados de redacción y evaluación siguen en curso hasta quedar listos para aprobación", () => {
+  assert.equal(isTicketInProgress({ status: "generando_borrador", error: null, stage: "generando_borradores" }), true);
+  assert.equal(isTicketInProgress({ status: "en_evaluación", error: null, stage: "evaluando" }), true);
+  assert.equal(isTicketInProgress({ status: "en_evaluación", error: null, stage: "listo_para_aprobacion" }), false);
+  assert.equal(isTicketInProgress({ status: "needs_human_review", error: null, stage: "revision_humana" }), false);
+});
+
+test("Parte 2: generar la propuesta encola con POST y un 409 explica que no hay análisis pendiente", async () => {
+  const accepted = await generateRfpProposal("TCK-0123456789ab");
+  assert.equal(accepted.ticket_id, "TCK-0123456789ab");
+  assert.equal(fetchCalls[0].url, "http://api.test/rfp/tickets/TCK-0123456789ab/proposal");
+  assert.equal(fetchCalls[0].options.method, "POST");
+  status = 409;
+  payload = { detail: "conflict" };
+  await assert.rejects(generateRfpProposal("TCK-0123456789ab"), /no tiene un análisis pendiente/);
 });

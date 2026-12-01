@@ -8,6 +8,11 @@ a second HTTP API. It reads and writes the same PostgreSQL tables.
     python scripts/rfp_intake.py reprocess TCK-xxxxxxxxxxxx     # enqueue it again in Celery
     python scripts/rfp_intake.py reprocess TCK-xxxxxxxxxxxx --inline   # run the graph here
     python scripts/rfp_intake.py handoffs                       # pending Part 2 handoffs
+    python scripts/rfp_intake.py generate TCK-xxxxxxxxxxxx      # Part 2: enqueue the drafting
+    python scripts/rfp_intake.py generate TCK-xxxxxxxxxxxx --inline   # Part 2 in this process
+    python scripts/rfp_intake.py generate --pending             # Part 2 for every pending handoff
+    python scripts/rfp_intake.py generate TCK-xxxxxxxxxxxx --again    # draft it again
+    python scripts/rfp_intake.py evaluations TCK-xxxxxxxxxxxx   # drafts and EvaluationResults
 """
 
 from __future__ import annotations
@@ -81,6 +86,40 @@ def cmd_handoffs(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_generate(args: argparse.Namespace) -> int:
+    ticket_ids = [h.ticket_id for h in store.pending_handoffs()] if args.pending else [args.ticket_id]
+    if not ticket_ids or ticket_ids == [None]:
+        print("Nada que redactar.")
+        return 0
+    for ticket_id in ticket_ids:
+        if args.again:
+            store.release_handoff(ticket_id)  # draft again from the same Part 1 handoff
+        if args.inline:
+            from data.pipelines.rfp_intake.proposal_graph import run_proposal
+
+            logging.basicConfig(level=logging.INFO)
+            print(ticket_id, run_proposal(ticket_id))
+        else:
+            from services.async_tasks.rfp_tasks import generate_rfp_proposal
+
+            print(f"{ticket_id}: encolado task_id={generate_rfp_proposal.delay(ticket_id).id}")
+    return 0
+
+
+def cmd_evaluations(args: argparse.Namespace) -> int:
+    for item in store.get_iterations(args.ticket_id):
+        result = item.evaluation or {}
+        print(f"=== {item.department_id} · iteración {item.iteration} · overall_pass={result.get('overall_pass')}")
+        print(f"  legibilidad={result.get('readability', {}).get('pass')} (FK {result.get('readability', {}).get('score')})"
+              f"  pertinencia={result.get('relevance', {}).get('pass')} faltan={result.get('relevance', {}).get('missing_aspects')}"
+              f"  compliance={result.get('compliance', {}).get('pass')}")
+        for violation in result.get("compliance", {}).get("violations", []):
+            print(f"  ✗ {violation['rule_id']}: {violation['detail']}")
+        if args.drafts:
+            print(item.draft_content)
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -93,6 +132,16 @@ def main() -> int:
     reprocess.add_argument("--inline", action="store_true", help="run the graph in this process instead of Celery")
     reprocess.set_defaults(func=cmd_reprocess)
     commands.add_parser("handoffs").set_defaults(func=cmd_handoffs)
+    generate = commands.add_parser("generate")
+    generate.add_argument("ticket_id", nargs="?")
+    generate.add_argument("--pending", action="store_true", help="every ticket with a pending Part 1 handoff")
+    generate.add_argument("--inline", action="store_true", help="run the graph in this process instead of Celery")
+    generate.add_argument("--again", action="store_true", help="draft an already drafted ticket again")
+    generate.set_defaults(func=cmd_generate)
+    evaluations = commands.add_parser("evaluations")
+    evaluations.add_argument("ticket_id")
+    evaluations.add_argument("--drafts", action="store_true", help="print every draft too")
+    evaluations.set_defaults(func=cmd_evaluations)
     args = parser.parse_args()
     return args.func(args)
 

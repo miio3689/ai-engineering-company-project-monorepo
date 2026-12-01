@@ -199,6 +199,8 @@ services:
         required: false
     environment:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      # RFP proposal generators (Hito 9, Part 2) read the company knowledge base.
+      QDRANT_URL: http://qdrant:6333
     depends_on:
       redis:
         condition: service_healthy

@@ -1,4 +1,4 @@
-# RFP intake: recepción y enrutamiento de RFPs (Hito 9, Parte 1)
+# RFP intake: recepción, enrutamiento y generación de respuestas (Hito 9, Partes 1 y 2)
 
 Flujo agéntico que recibe las RFPs que llegan a Marketing (Camila Ospina hace de "Ventas" en Brasaland), decide si de verdad son RFPs y reparte el análisis entre los departamentos del BRIEFING. Con el resultado, Marketing sabe qué le toca a cada departamento y a quién pedírselo sin leer el PDF.
 
@@ -124,4 +124,124 @@ docker compose up -d --build api worker uis   # requirements nuevos: markitdown[
 python scripts/rfp_intake.py list
 python scripts/rfp_intake.py show TCK-…
 uv run pytest tests/pipelines/test_rfp_intake.py
+```
+
+---
+
+# Parte 2: generación y evaluación de la propuesta
+
+## Entrada: el handoff de la Parte 1
+
+La Parte 2 arranca solo desde tickets que la Parte 1 dejó listos: `analisis_completo` y una fila en `rfp_handoff` con `status = 'pendiente'`. El generador recibe el payload del synthesizer (`metadata`, `workstreams` con `key_aspects`, `ask`, `open_questions`, `missing_data` y `summary`). Nunca vuelve a leer el PDF ni el Markdown.
+
+- Al terminar la Parte 1, la tarea Celery `rfp_intake.process_ticket` encola `rfp_intake.generate_proposal(ticket_id)`.
+- También se puede lanzar a mano:
+  - `POST /rfp/tickets/{id}/proposal` (botón "Generar borrador de propuesta" en la UI);
+  - `scripts/rfp_intake.py generate <ticket>`, `--pending` para todos los pendientes o `--again` para volver a redactar.
+- `store.claim_handoff` toma el handoff de forma atómica (`pendiente` → `tomado`, con un `UPDATE … WHERE status='pendiente'`), así que dos workers nunca redactan el mismo ticket. Si la ejecución falla, `release_handoff` lo devuelve a `pendiente` para el reintento.
+
+## Grafo (`proposal_graph.py`)
+
+```
+run_proposal: claim rfp_handoff → ticket generando_borrador
+START ─Send×N→ department_cycle (uno por workstream, en paralelo) → assemble → END
+
+department_cycle = subgrafo de la sección:
+START → generate → ┬→ eval_readability ─┐
+                   ├→ eval_relevance ───┼→ judge ─(falla y iteración < 3)→ generate (+ feedback)
+                   └→ eval_compliance ──┘        └(pasa, o 3 iteraciones)→ finalize → END
+```
+
+- **Assignment orchestrator (`assign`)**: lanza un ciclo por cada workstream de la Parte 1, con `Send`. Cada departamento corre su propio subgrafo, así que uno que itera no bloquea a los demás.
+- **Generadores (`generation.py`)**: hay uno por departamento, cada uno con su prompt y su formato de sección (`SECTION_FORMATS`). El modelo devuelve `contenido` y `precios` estructurados (concepto, tipo `precio_cliente`/`costo_interno`, unidad, COP, USD y base de cálculo). El código renderiza la sección con una tabla en COP y USD, a la tasa de referencia `RFP_COP_PER_USD` (por defecto 4.000).
+
+  | `department_id` | Sección |
+  | --- | --- |
+  | `marketing` | Propuesta de valor, marca y condiciones comerciales |
+  | `operaciones` | Plan operativo y costo de operación |
+  | `procurement` | Insumos, proveedores y costo de abastecimiento |
+  | `training` | Desarrollo de receta, estándares y certificación |
+
+  Opcionalmente leen la base de conocimiento del Hito 7 (Qdrant) para usar las políticas reales. Si no está disponible, redactan sin ella.
+- **Evaluadores en paralelo (`evaluation.py`)**: los tres salen de `generate` y confluyen en `judge`, que espera a los tres. Cada uno escribe en su propia clave del estado (`readability`, `relevance`, `compliance`), así que nunca se pisan. Cada evaluador recibe solo lo que necesita:
+  - **Legibilidad**: solo la sección. Es determinista: `py-readability-metrics` (Flesch-Kincaid ≤ 18, calibrado para español), entre 120 y 700 palabras y frases de 28 palabras o menos de media.
+  - **Pertinencia**: la sección, los `key_aspects` del departamento y los metadatos.
+    - El modelo dice qué aspectos están cubiertos; un aspecto que no menciona cuenta como no cubierto.
+    - Solo cuentan las contradicciones reales con los datos del cliente.
+    - El código detecta cifras de volumen del cliente que no están en la RFP (BRIEFING §2.3). Se aceptan las cifras derivadas por días, semanas o meses.
+    - Los aspectos de aprobación interna de la CEO no se exigen en el texto para el cliente, porque son de la Parte 3.
+  - **Cumplimiento**: las reglas del BRIEFING §5 en código, con estos `rule_id`:
+
+    | `rule_id` | Regla | Dónde aplica |
+    | --- | --- | --- |
+    | `precio-cop-usd` | Todo precio en COP y USD; cada par coherente con la tasa de referencia | Todas las secciones |
+    | `montaje-min-10-dias` | Nada de montaje o entrega al cliente en menos de 10 días hábiles. No cuentan los plazos de proveedores, las frecuencias ni los mínimos ("al menos 10 días") | Todas |
+    | `sin-competidores` | Sin nombres de competidores: lista editable más las marcas que detecta el modelo y aparecen literalmente en el texto | Todas |
+    | `pilares-marca` | Calidad consistente, experiencia cálida y velocidad de servicio | Sección de `marketing` (siempre activa) |
+    | `validez-30-dias` | Validez de la oferta: 30 días | Sección de `marketing` |
+    | `aprobacion-ceo-50k` | Si el valor supera 50.000 USD/año: nunca "oferta en firme" y Marketing indica que está sujeta a aprobación interna final | Todas |
+
+    El presupuesto del propio cliente y el umbral interno no se tratan como precios.
+- **`judge`** construye el `EvaluationResult` y guarda el borrador y la evaluación de esa iteración (`rfp_section_iteration`) y de la sección (`rfp_department_section`).
+- **`assemble`** escribe el handoff a la Parte 3 y el estado final del ticket.
+
+## EvaluationResult
+
+```json
+{
+  "section_id": "TCK-…:operaciones", "department_id": "operaciones", "iteration": 2,
+  "readability": {"pass": true, "score": 12.9, "details": {"words": 310, "avg_words_per_sentence": 14.1, "problems": []}},
+  "relevance": {"pass": false, "missing_aspects": ["Plan de personal estacional"], "details": {"covered": 3, "total": 4, "contradictions": []}},
+  "compliance": {"pass": false, "rule_ids": ["precio-cop-usd", "montaje-min-10-dias", "sin-competidores", "aprobacion-ceo-50k"],
+                 "violations": [{"rule_id": "montaje-min-10-dias", "detail": "…", "evidence": "El montaje estará listo en 5 días hábiles."}]},
+  "overall_pass": false,
+  "feedback_for_generator": "[montaje-min-10-dias] Promete montaje/entrega en menos de 10 días hábiles: cámbialo a 10 días hábiles o más. Frase: «…»\n[pertinencia] Trata de forma concreta «Plan de personal estacional»: …"
+}
+```
+
+`feedback_for_generator` tiene una línea por fallo, con la regla, la frase exacta y qué cambiar. El generador lo recibe junto con su borrador anterior.
+
+## Límite de iteraciones y estados
+
+- `RFP_MAX_ITERATIONS` vale 3 por defecto. Una sección que sigue fallando en la tercera conserva su último borrador y su `EvaluationResult` y queda `needs_human_review`. Va igualmente en el handoff, con `provisional: true`; nunca se descarta.
+- El ticket es la misma fila que en la Parte 1:
+
+  | Momento | `status` | `stage` |
+  | --- | --- | --- |
+  | Redacción en curso | `generando_borrador` | `generando_borradores` |
+  | Desde la primera evaluación | `en_evaluación` | `evaluando` |
+  | Fin: alguna sección agotó las iteraciones | `needs_human_review` | `revision_humana` |
+  | Fin: todas pasaron | `en_evaluación` | `listo_para_aprobacion` |
+
+  La Parte 2 no escribe estados de la Parte 3.
+- Cada sección tiene `generation_status` (`generando`, `evaluando`, `evaluacion_superada` o `needs_human_review`) e `iterations`.
+- **Cómo ve Ventas qué es provisional:** la UI muestra la etiqueta "Revisión humana: borrador provisional", abre el borrador y muestra la evaluación con las reglas incumplidas y el historial de cada iteración.
+
+## Handoff a la Parte 3 (`rfp_approval_handoff`)
+
+Es una fila por ticket, con `target_stage = 'esperando_aprobación'` y `status` `pendiente` → `tomado`. El payload lleva:
+
+- `ticket_id` y `metadata`;
+- `sections`: por departamento, `owner`, `status`, `provisional`, `iterations`, `draft_content`, `price_items`, `evaluation_result` y `approval_status = 'pendiente'`;
+- `needs_human_review`: la lista de departamentos con borrador provisional;
+- `proposal_checks`: los pilares y la validez en el conjunto de la propuesta, promesas de montaje por debajo del mínimo, `requires_ceo_approval` con la CEO, y la tasa;
+- `kpis`: iteraciones medias por sección (meta del BRIEFING: menos de 2) y secciones que pasaron a la primera.
+
+Los `price_items` separan `precio_cliente` y `costo_interno` por unidad. Así, el nodo de arbitraje de la Parte 3 puede detectar `cost-vs-feasibility` en el estado estructurado.
+
+## Preguntas de diseño (Parte 2)
+
+- **Qué recibe cada evaluador.** Solo la sección que revisa: nunca la RFP ni las demás secciones. Pertinencia recibe además los `key_aspects` de su departamento y los metadatos. Cumplimiento recibe los precios estructurados y los metadatos (umbral de la CEO y presupuesto).
+- **Escrituras en paralelo sin conflicto.** Cada evaluador escribe en una clave distinta del estado y `judge` es el único que las combina. En la base de datos, cada departamento escribe en su propia fila de sección y de iteración.
+- **Borradores provisionales.** Ver *Límite de iteraciones y estados*: estado de sección `needs_human_review`, etiqueta en la UI y `provisional: true` en el handoff.
+- **Feedback específico.** Cada línea dice la regla, la frase exacta y la acción concreta: "cámbialo a 10 días hábiles o más", "añade el importe en COP y en USD", "trata de forma concreta «Exclusividad»". En las pruebas en vivo, la mayoría de las secciones se corrige en la segunda iteración.
+
+## Cómo probar la Parte 2
+
+```bash
+docker compose up -d --build api worker uis
+# Subir brasaland-request-1.pdf y brasaland-request-2.pdf en http://localhost:3001/rfp:
+# la Parte 2 arranca sola al terminar la Parte 1.
+python scripts/rfp_intake.py evaluations TCK-…            # iteraciones y EvaluationResult
+uv run pytest tests/pipelines/test_rfp_proposal.py
 ```

@@ -2,10 +2,17 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { getRfpTicket, listRfpTickets, uploadRfp } from "@/services/rfp";
+import { generateRfpProposal, getRfpTicket, listRfpTickets, uploadRfp } from "@/services/rfp";
 import type { RfpTicketDetail, RfpTicketSummary } from "@/types/rfp";
 
 const POLL_MS = 3000;
+
+/** The worker is (or may still be, after an error it retries) working on the ticket. */
+function stillWorking(ticket: Pick<RfpTicketSummary, "status" | "stage">): boolean {
+  return ticket.status === "analizando"
+    || ticket.status === "generando_borrador"
+    || (ticket.status === "en_evaluación" && ticket.stage !== "listo_para_aprobacion");
+}
 
 /**
  * Lista de tickets RFP + ticket seleccionado. Mientras algún ticket esté en
@@ -76,8 +83,7 @@ export function useRfpTickets() {
   }, [refreshDetail]);
 
   // Poll while something is being analysed (also after an error: the worker retries it).
-  const anyInProgress = tickets.some((ticket) => ticket.status === "analizando")
-    || (detail !== null && detail.status === "analizando");
+  const anyInProgress = tickets.some(stillWorking) || (detail !== null && stillWorking(detail));
   useEffect(() => {
     if (!anyInProgress) return;
     const controller = new AbortController();
@@ -107,8 +113,22 @@ export function useRfpTickets() {
     }
   }, [refreshList, select]);
 
+  const [proposalError, setProposalError] = useState<string | null>(null);
+  const generateProposal = useCallback(async (ticketId: string) => {
+    setProposalError(null);
+    try {
+      await generateRfpProposal(ticketId);
+      await refreshList();
+      if (selectedRef.current === ticketId) await refreshDetail(ticketId);
+    } catch (caught: unknown) {
+      setProposalError(caught instanceof Error ? caught.message : "No se pudo iniciar la redacción.");
+    }
+  }, [refreshList, refreshDetail]);
+
   return {
     tickets,
+    proposalError,
+    generateProposal,
     loaded,
     selectedId,
     detail,

@@ -4,13 +4,14 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { useRfpTickets } from "@/hooks/use-rfp-tickets";
 import {
+  SECTION_STATUS_LABELS,
   SERVICE_LABELS,
   STAGE_LABELS,
   STATUS_LABELS,
   isTicketInProgress,
   validateRfpFile,
 } from "@/services/rfp";
-import type { RfpTicketDetail, RfpTicketSummary, RfpWorkstream } from "@/types/rfp";
+import type { RfpSection, RfpTicketDetail, RfpTicketSummary, RfpWorkstream } from "@/types/rfp";
 
 const card = "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6";
 
@@ -22,13 +23,16 @@ function formatDate(value: string): string {
 }
 
 function StatusBadge({ ticket }: { ticket: Pick<RfpTicketSummary, "status" | "error" | "stage"> }) {
-  if (ticket.status === "analizando" && ticket.error) {
+  if (ticket.error) {
     return <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">Error en el análisis</span>;
   }
   const styles: Record<string, string> = {
     analizando: "bg-amber-100 text-amber-900",
     descartado: "bg-gray-200 text-gray-800",
     analisis_completo: "bg-green-100 text-green-900",
+    generando_borrador: "bg-amber-100 text-amber-900",
+    "en_evaluación": "bg-blue-100 text-blue-900",
+    needs_human_review: "bg-red-100 text-red-900",
   };
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${styles[ticket.status] ?? "bg-blue-100 text-blue-900"}`}>
@@ -52,7 +56,72 @@ function List({ title, items, tone = "text-gray-800" }: { title: string; items: 
   );
 }
 
-function WorkstreamCard({ workstream }: { workstream: RfpWorkstream }) {
+function SectionDraft({ section, maxIterations }: { section: RfpSection; maxIterations: number | null }) {
+  const evaluation = section.evaluation_results;
+  const status = section.generation_status ?? "pendiente";
+  const tone: Record<string, string> = {
+    evaluacion_superada: "border-green-300 bg-green-50 text-green-900",
+    needs_human_review: "border-red-300 bg-red-50 text-red-900",
+  };
+  return (
+    <div className="grid gap-3 rounded-lg border border-gray-200 bg-white p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-gray-900">Borrador de la sección</p>
+        <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${tone[status] ?? "border-amber-300 bg-amber-50 text-amber-900"}`}>
+          {SECTION_STATUS_LABELS[status] ?? status}
+          {section.iterations ? ` · iteración ${section.iterations}${maxIterations ? `/${maxIterations}` : ""}` : ""}
+        </span>
+      </div>
+      {status === "needs_human_review" && (
+        <p role="note" className="rounded-md bg-red-50 p-2 text-sm text-red-900">
+          Borrador provisional: no pasó la evaluación tras {section.iterations} iteraciones. {section.owner} debe revisarlo antes de aprobarlo.
+        </p>
+      )}
+      {evaluation && (
+        <ul className="grid gap-1 text-sm">
+          <li>{evaluation.readability.pass ? "✅" : "❌"} Legibilidad · Flesch-Kincaid {evaluation.readability.score ?? "n/d"} · {evaluation.readability.details.words} palabras</li>
+          <li>
+            {evaluation.relevance.pass ? "✅" : "❌"} Pertinencia · {evaluation.relevance.details.covered}/{evaluation.relevance.details.total} aspectos clave
+            {evaluation.relevance.missing_aspects.length > 0 && ` · faltan: ${evaluation.relevance.missing_aspects.join(", ")}`}
+          </li>
+          <li>
+            {evaluation.compliance.pass ? "✅" : "❌"} Cumplimiento ({evaluation.compliance.rule_ids.join(", ")})
+            {evaluation.compliance.violations.length > 0 && (
+              <ul className="mt-1 list-disc pl-5 text-red-900">
+                {evaluation.compliance.violations.map((v, index) => (
+                  <li key={`${v.rule_id}-${index}`}><span className="font-mono text-xs">{v.rule_id}</span> · {v.detail}</li>
+                ))}
+              </ul>
+            )}
+          </li>
+        </ul>
+      )}
+      {section.history.length > 1 && (
+        <details className="text-sm text-gray-700">
+          <summary className="cursor-pointer font-semibold">Historial del ciclo generador-evaluador ({section.history.length} borradores)</summary>
+          <ol className="mt-2 grid gap-2">
+            {section.history.map((item) => (
+              <li key={item.iteration} className="rounded-md bg-gray-50 p-2">
+                <p className="font-semibold">Iteración {item.iteration}: {item.overall_pass ? "pasó" : "no pasó"}</p>
+                {item.feedback_for_generator && <p className="whitespace-pre-line text-xs text-gray-600">{item.feedback_for_generator}</p>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {section.draft_content && (
+        <details className="text-sm" open={status === "needs_human_review"}>
+          <summary className="cursor-pointer font-semibold text-orange-900">Ver borrador</summary>
+          <pre className="mt-2 max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-md bg-gray-50 p-3 font-sans text-sm leading-relaxed text-gray-900">{section.draft_content}</pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function WorkstreamCard({
+  workstream, section, maxIterations,
+}: { workstream: RfpWorkstream; section?: RfpSection; maxIterations: number | null }) {
   return (
     <article className="grid gap-3 rounded-xl border border-orange-200 bg-orange-50/40 p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -84,6 +153,7 @@ function WorkstreamCard({ workstream }: { workstream: RfpWorkstream }) {
       <List title="Datos que faltan en la RFP" items={workstream.missing_data} tone="text-amber-900" />
       <List title="Preguntas abiertas" items={workstream.open_questions} />
       <List title="Riesgos" items={workstream.risks} tone="text-red-900" />
+      {section && section.generation_status && <SectionDraft section={section} maxIterations={maxIterations} />}
     </article>
   );
 }
@@ -92,7 +162,9 @@ function money(value: number | null | undefined): string | null {
   return typeof value === "number" ? value.toLocaleString("es-CO") : null;
 }
 
-function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
+function TicketDetail({
+  ticket, onGenerate, proposalError,
+}: { ticket: RfpTicketDetail; onGenerate: (ticketId: string) => void; proposalError: string | null }) {
   const metadata = ticket.metadata;
   const synthesis = ticket.synthesis;
   const readability = metadata?.readability;
@@ -117,7 +189,7 @@ function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
 
       {ticket.error && (
         <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-          <p className="font-semibold">El análisis falló. El sistema lo reintenta hasta 3 veces; si el error sigue, avisa al equipo técnico para reprocesarlo.</p>
+          <p className="font-semibold">El proceso falló. El sistema lo reintenta hasta 3 veces; si el error sigue, avisa al equipo técnico para reprocesarlo.</p>
           <p>{ticket.error}</p>
         </div>
       )}
@@ -181,7 +253,12 @@ function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
           <div className="grid gap-4">
             <h4 className="text-lg font-bold text-gray-900">Qué le toca a cada departamento</h4>
             {synthesis.workstreams.map((workstream) => (
-              <WorkstreamCard key={workstream.department_id} workstream={workstream} />
+              <WorkstreamCard
+                key={workstream.department_id}
+                workstream={workstream}
+                section={ticket.sections.find((s) => s.department_id === workstream.department_id)}
+                maxIterations={ticket.approval_handoff?.kpis?.max_iterations ?? null}
+              />
             ))}
           </div>
           {synthesis.contradictions.length > 0 && (
@@ -197,6 +274,33 @@ function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
               Handoff a la Parte 2: <span className="font-mono">{ticket.handoff.target_stage}</span> · {ticket.handoff.status} · {formatDate(ticket.handoff.created_at)}
             </p>
           )}
+          {ticket.status === "analisis_completo" && ticket.handoff?.status === "pendiente" && (
+            <button
+              type="button"
+              onClick={() => onGenerate(ticket.ticket_id)}
+              className="justify-self-start rounded-xl bg-orange-700 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-800"
+            >
+              Generar borrador de propuesta
+            </button>
+          )}
+          {proposalError && <p role="alert" className="text-sm font-semibold text-red-800">{proposalError}</p>}
+          {ticket.approval_handoff && (
+            <div className={`rounded-lg p-3 text-sm ${ticket.approval_handoff.needs_human_review.length ? "bg-red-50 text-red-900" : "bg-green-50 text-green-900"}`}>
+              <p className="font-semibold">
+                Handoff a la Parte 3 (<span className="font-mono">{ticket.approval_handoff.target_stage}</span>) · {ticket.approval_handoff.status}
+              </p>
+              {ticket.approval_handoff.needs_human_review.length > 0 ? (
+                <p>Secciones con borrador provisional (needs_human_review): {ticket.approval_handoff.needs_human_review.join(", ")}.</p>
+              ) : (
+                <p>Todas las secciones pasaron la evaluación.</p>
+              )}
+              {ticket.approval_handoff.kpis && (
+                <p className="text-xs">
+                  Iteraciones promedio por sección: {ticket.approval_handoff.kpis.average_iterations} (límite {ticket.approval_handoff.kpis.max_iterations}) · a la primera: {ticket.approval_handoff.kpis.sections_passed_first_try}
+                </p>
+              )}
+            </div>
+          )}
         </>
       )}
     </section>
@@ -206,6 +310,7 @@ function TicketDetail({ ticket }: { ticket: RfpTicketDetail }) {
 export default function RfpIntake() {
   const {
     tickets, loaded, selectedId, detail, listError, detailError, uploadError, uploading, select, upload, reload,
+    generateProposal, proposalError,
   } = useRfpTickets();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -285,7 +390,7 @@ export default function RfpIntake() {
       </section>
 
       {detailError && <p role="alert" className="text-sm text-red-800">{detailError}</p>}
-      {detail && <TicketDetail ticket={detail} />}
+      {detail && <TicketDetail ticket={detail} onGenerate={(id) => void generateProposal(id)} proposalError={proposalError} />}
     </div>
   );
 }

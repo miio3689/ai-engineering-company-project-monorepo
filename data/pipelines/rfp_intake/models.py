@@ -119,6 +119,11 @@ class DepartmentSection(SQLModel, table=True):
     # Parts 2 and 3 fill these.
     draft_content: str | None = Field(default=None, sa_column=Column(Text))
     evaluation_results: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))
+    # Part 2: where the section is in the generator-evaluator cycle (SECTION_STATUSES),
+    # how many drafts it took and the structured prices of the last draft.
+    generation_status: str | None = None
+    iterations: int | None = None
+    price_items: list[dict[str, Any]] | None = Field(default=None, sa_column=Column(JSON))
     approval_status: str = "pendiente"
     approver: str | None = None
     approved_at: datetime | None = None
@@ -143,9 +148,68 @@ class RfpHandoff(SQLModel, table=True):
     consumed_at: datetime | None = None
 
 
+class SectionIteration(SQLModel, table=True):
+    """Every draft of the generator-evaluator cycle with its EvaluationResult (audit + KPI)."""
+
+    __tablename__ = "rfp_section_iteration"
+    __table_args__ = (
+        UniqueConstraint("ticket_id", "department_id", "iteration", name="uq_rfp_iteration"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", index=True)
+    department_id: str
+    iteration: int
+    draft_content: str = Field(sa_column=Column(Text))
+    price_items: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    evaluation: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class ApprovalHandoff(SQLModel, table=True):
+    """Routing contract Part 2 -> Part 3 (approvals): one row per ticket, no second API.
+
+    ``payload`` carries, per active department, the last draft and its
+    EvaluationResult; sections that ran out of iterations travel with
+    ``needs_human_review`` (they are never dropped).
+    """
+
+    __tablename__ = "rfp_approval_handoff"
+
+    ticket_id: str = Field(foreign_key="rfp_ticket.ticket_id", primary_key=True)
+    target_stage: str = "esperando_aprobación"
+    status: str = "pendiente"  # pendiente -> tomado (Part 3)
+    payload: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    created_at: datetime = Field(default_factory=utcnow)
+    consumed_at: datetime | None = None
+
+
+# Part 2 statuses of the ticket (same row as Part 1).
+STATUS_DRAFTING = "generando_borrador"
+STATUS_EVALUATING = "en_evaluación"
+STATUS_HUMAN_REVIEW = "needs_human_review"
+
+# Status of one section inside the generator-evaluator cycle.
+SECTION_PENDING = "pendiente"
+SECTION_DRAFTING = "generando"
+SECTION_EVALUATING = "evaluando"
+SECTION_PASSED = "evaluacion_superada"
+SECTION_HUMAN_REVIEW = "needs_human_review"
+
 RFP_TABLES = [
     RfpTicket.__table__,
     RfpMetadata.__table__,
     DepartmentSection.__table__,
     RfpHandoff.__table__,
+    SectionIteration.__table__,
+    ApprovalHandoff.__table__,
 ]
+
+# Columns added to tables that Part 1 already created in Supabase (create_all does not alter).
+ADDED_COLUMNS: dict[str, dict[str, str]] = {
+    "rfp_department_section": {
+        "generation_status": "VARCHAR",
+        "iterations": "INTEGER",
+        "price_items": "JSON",
+    },
+}

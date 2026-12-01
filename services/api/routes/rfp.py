@@ -8,7 +8,9 @@ The router only triggers and reads; it owns no agent logic:
   once; the pipeline runs in the worker.
 * ``GET /rfp/tickets``  latest tickets (the UI polls it).
 * ``GET /rfp/tickets/{ticket_id}``  ticket + metadata + key aspects per
-  department + synthesis + Part 2 handoff.
+  department + synthesis + Part 2 handoff + drafts, EvaluationResults and Part 3 handoff.
+* ``POST /rfp/tickets/{ticket_id}/proposal``  enqueue Part 2 on demand (it also starts
+  automatically when Part 1 finishes).
 """
 
 from __future__ import annotations
@@ -59,6 +61,7 @@ class TicketDetail(TicketSummary):
     sections: list[dict[str, Any]] = []
     synthesis: dict[str, Any] | None = None
     handoff: dict[str, Any] | None = None
+    approval_handoff: dict[str, Any] | None = None
 
 
 def _iso(value: Any) -> str:
@@ -152,6 +155,8 @@ def get_rfp_ticket(
         metadata = store.get_metadata(ticket_id)
         sections = store.get_sections(ticket_id)
         handoff = store.get_handoff(ticket_id)
+        approval_handoff = store.get_approval_handoff(ticket_id)
+        iterations = store.get_iterations(ticket_id)
     except HTTPException:
         raise
     except Exception as exc:
@@ -171,6 +176,17 @@ def get_rfp_ticket(
             {
                 **section.model_dump(exclude={"id", "ticket_id", "updated_at", "approved_at"}),
                 "updated_at": _iso(section.updated_at),
+                # Part 2: every draft of the generator-evaluator cycle, oldest first.
+                "history": [
+                    {
+                        "iteration": it.iteration,
+                        "overall_pass": (it.evaluation or {}).get("overall_pass"),
+                        "feedback_for_generator": (it.evaluation or {}).get("feedback_for_generator"),
+                        "created_at": _iso(it.created_at),
+                    }
+                    for it in iterations
+                    if it.department_id == section.department_id
+                ],
             }
             for section in sections
         ],
@@ -183,4 +199,50 @@ def get_rfp_ticket(
             "created_at": _iso(handoff.created_at),
             "payload": handoff.payload,
         },
+        "approval_handoff": None
+        if approval_handoff is None
+        else {
+            "target_stage": approval_handoff.target_stage,
+            "status": approval_handoff.status,
+            "created_at": _iso(approval_handoff.created_at),
+            "needs_human_review": approval_handoff.payload.get("needs_human_review", []),
+            "proposal_checks": approval_handoff.payload.get("proposal_checks"),
+            "kpis": approval_handoff.payload.get("kpis"),
+        },
+    }
+
+
+@router.post("/tickets/{ticket_id}/proposal", response_model=TicketAccepted, status_code=status.HTTP_202_ACCEPTED)
+def generate_rfp_proposal(
+    ticket_id: str = Path(description="ticket en analisis_completo con el handoff de la Parte 1 pendiente"),
+    _current_user: UserResponse = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Part 2 on demand: enqueue the drafting of an analysed ticket (normally automatic)."""
+    from data.pipelines.rfp_intake import store
+
+    if not TICKET_ID.match(ticket_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
+    try:
+        ticket = store.get_ticket(ticket_id)
+        handoff = store.get_handoff(ticket_id)
+    except Exception as exc:
+        raise _unavailable(exc, "proposal") from exc
+    if ticket is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
+    if handoff is None or handoff.status != "pendiente":
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Este ticket no tiene un análisis pendiente de redactar (no está analizado o ya se está redactando).",
+        )
+    try:
+        from services.async_tasks.rfp_tasks import generate_rfp_proposal as task
+
+        task.delay(ticket_id)
+    except Exception as exc:
+        raise _unavailable(exc, "enqueue proposal") from exc
+    return {
+        "ticket_id": ticket.ticket_id,
+        "rfp_id": ticket.rfp_id,
+        "status": ticket.status,
+        "status_url": f"/rfp/tickets/{ticket.ticket_id}",
     }
