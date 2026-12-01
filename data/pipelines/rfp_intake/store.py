@@ -9,16 +9,20 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import inspect, text, update
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, delete, select
 
 from data.pipelines.rfp_intake.models import (
+    ADDED_COLUMNS,
     RFP_TABLES,
     STATUS_ANALYZING,
+    ApprovalHandoff,
     DepartmentSection,
     RfpHandoff,
     RfpMetadata,
     RfpTicket,
+    SectionIteration,
     utcnow,
 )
 
@@ -42,11 +46,23 @@ def engine() -> Engine:
 
 
 def init_db() -> None:
-    """Create the four RFP tables if they do not exist (idempotent)."""
+    """Create the RFP tables and add Part 2 columns to Part 1 tables (idempotent)."""
     global _initialised
     if not _initialised:
         SQLModel.metadata.create_all(engine(), tables=RFP_TABLES)
+        _add_missing_columns()
         _initialised = True
+
+
+def _add_missing_columns() -> None:
+    inspector = inspect(engine())
+    for table, columns in ADDED_COLUMNS.items():
+        existing = {column["name"] for column in inspector.get_columns(table)}
+        missing = {name: kind for name, kind in columns.items() if name not in existing}
+        if missing:
+            with engine().begin() as connection:
+                for name, kind in missing.items():
+                    connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {kind}"))
 
 
 def session() -> Session:
@@ -96,6 +112,8 @@ def update_ticket(ticket_id: str, **fields: Any) -> None:
 def reset_for_run(ticket_id: str) -> None:
     """A (re)run starts clean: status analizando, no error, no previous results."""
     with session() as db:
+        db.exec(delete(SectionIteration).where(SectionIteration.ticket_id == ticket_id))
+        db.exec(delete(ApprovalHandoff).where(ApprovalHandoff.ticket_id == ticket_id))
         db.exec(delete(DepartmentSection).where(DepartmentSection.ticket_id == ticket_id))
         db.exec(delete(RfpHandoff).where(RfpHandoff.ticket_id == ticket_id))
         db.exec(delete(RfpMetadata).where(RfpMetadata.ticket_id == ticket_id))
@@ -183,3 +201,88 @@ def pending_handoffs() -> list[RfpHandoff]:
     """What Part 2 consumes: analysed tickets waiting for their drafts."""
     with session() as db:
         return list(db.exec(select(RfpHandoff).where(RfpHandoff.status == "pendiente").order_by(RfpHandoff.created_at)))
+
+
+# ------------------------------------------------------- Part 2: proposal
+
+
+def claim_handoff(ticket_id: str) -> RfpHandoff | None:
+    """Take the Part 1 handoff of a ticket (pendiente -> tomado) atomically.
+
+    Returns None when there is nothing to take (already taken by another run,
+    or the ticket was never analysed): two workers never draft the same ticket.
+    """
+    with session() as db:
+        result = db.execute(
+            update(RfpHandoff)
+            .where(RfpHandoff.ticket_id == ticket_id, RfpHandoff.status == "pendiente")
+            .values(status="tomado", consumed_at=utcnow())
+        )
+        db.commit()
+        if result.rowcount != 1:
+            return None
+        return db.get(RfpHandoff, ticket_id)
+
+
+def release_handoff(ticket_id: str) -> None:
+    """A failed Part 2 run gives the handoff back, so a retry can take it again."""
+    with session() as db:
+        db.execute(update(RfpHandoff).where(RfpHandoff.ticket_id == ticket_id).values(status="pendiente", consumed_at=None))
+        db.commit()
+
+
+def reset_proposal(ticket_id: str) -> None:
+    """A (re)run of Part 2 starts clean: no drafts, evaluations or Part 3 handoff."""
+    with session() as db:
+        db.exec(delete(SectionIteration).where(SectionIteration.ticket_id == ticket_id))
+        db.exec(delete(ApprovalHandoff).where(ApprovalHandoff.ticket_id == ticket_id))
+        for section in db.exec(select(DepartmentSection).where(DepartmentSection.ticket_id == ticket_id)):
+            section.draft_content = None
+            section.evaluation_results = None
+            section.price_items = None
+            section.iterations = 0
+            section.generation_status = "pendiente"
+            section.updated_at = utcnow()
+            db.add(section)
+        db.commit()
+
+
+def save_iteration(ticket_id: str, department_id: str, iteration: int, draft: str, prices: list, evaluation: dict) -> None:
+    with session() as db:
+        db.add(
+            SectionIteration(
+                ticket_id=ticket_id,
+                department_id=department_id,
+                iteration=iteration,
+                draft_content=draft,
+                price_items=prices,
+                evaluation=evaluation,
+            )
+        )
+        db.commit()
+
+
+def get_iterations(ticket_id: str) -> list[SectionIteration]:
+    with session() as db:
+        return list(
+            db.exec(
+                select(SectionIteration)
+                .where(SectionIteration.ticket_id == ticket_id)
+                .order_by(SectionIteration.department_id, SectionIteration.iteration)
+            )
+        )
+
+
+def save_approval_handoff(ticket_id: str, payload: dict[str, Any]) -> None:
+    with session() as db:
+        row = db.get(ApprovalHandoff, ticket_id) or ApprovalHandoff(ticket_id=ticket_id)
+        row.payload = payload
+        row.status = "pendiente"
+        row.consumed_at = None
+        db.add(row)
+        db.commit()
+
+
+def get_approval_handoff(ticket_id: str) -> ApprovalHandoff | None:
+    with session() as db:
+        return db.get(ApprovalHandoff, ticket_id)
