@@ -369,6 +369,13 @@ Devuelve este JSON:
  "areas_no_reconocidas": [{"nombre": "...", "parrafos": [números]}]}"""
 
 
+# Unambiguous signs that the RFP needs a new recipe or standard (normalized text).
+NEW_STANDARD = re.compile(
+    r"\b(signature|menu de autor|plato de autor|receta nueva|nueva receta|nuevos platos|nuevo plato|new recipe|"
+    r"new dish(es)?|custom menu|menu personalizado|certificacion|certification|certificado)\b"
+)
+
+
 def split_paragraphs(markdown: str) -> list[str]:
     """Numbered units the orchestrator cites: blank-line blocks, long ones split, tiny ones merged."""
     raw_blocks = [b.strip() for b in re.split(r"\n\s*\n", markdown or "") if b.strip()]
@@ -472,6 +479,15 @@ def plan_assignments(answer: dict[str, Any], paragraphs: list[str], metadata: di
     if metadata.get("service_type") in {"catering_recurrente", "concesion", "evento"}:
         plan.setdefault("operaciones", {"reason": "Servicio de comida: hay que validar capacidad de cocina, personal y montaje.", "paragraphs": []})
         plan.setdefault("procurement", {"reason": "Servicio de comida: hay que costear insumos y plazos de proveedores.", "paragraphs": []})
+
+    # A new recipe / signature or author menu / certification is training's work
+    # (BRIEFING §2.1), whatever the model said: the decision must not vary between runs.
+    evidence = [i for i, p in enumerate(paragraphs, start=1) if NEW_STANDARD.search(normalize(p))]
+    if evidence and "training" not in plan:
+        plan["training"] = {
+            "reason": "La RFP pide un plato, menú o estándar nuevo: hay que desarrollar la receta y certificarla.",
+            "paragraphs": evidence,
+        }
 
     # training needs evidence in the document: a citation or a training keyword.
     if "training" in plan and not plan["training"]["paragraphs"]:
