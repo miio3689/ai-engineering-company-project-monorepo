@@ -20,7 +20,8 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile, status
-from pydantic import BaseModel
+from fastapi.responses import PlainTextResponse
+from pydantic import BaseModel, Field
 
 from services.api.auth_security import get_current_user
 from services.api.models import UserResponse
@@ -62,6 +63,7 @@ class TicketDetail(TicketSummary):
     synthesis: dict[str, Any] | None = None
     handoff: dict[str, Any] | None = None
     approval_handoff: dict[str, Any] | None = None
+    approval: dict[str, Any] | None = None
 
 
 def _iso(value: Any) -> str:
@@ -157,6 +159,9 @@ def get_rfp_ticket(
         handoff = store.get_handoff(ticket_id)
         approval_handoff = store.get_approval_handoff(ticket_id)
         iterations = store.get_iterations(ticket_id)
+        decisions = store.get_decisions(ticket_id)
+        arbitrations = store.get_arbitrations(ticket_id)
+        final_document = store.get_final_document(ticket_id)
     except HTTPException:
         raise
     except Exception as exc:
@@ -209,7 +214,165 @@ def get_rfp_ticket(
             "proposal_checks": approval_handoff.payload.get("proposal_checks"),
             "kpis": approval_handoff.payload.get("kpis"),
         },
+        "approval": _approval_view(ticket, sections, approval_handoff, decisions, arbitrations, final_document),
     }
+
+
+def _approval_view(ticket: Any, sections: list, handoff: Any, decisions: list, arbitrations: list, final_document: Any) -> dict[str, Any] | None:
+    """Part 3 at a glance: per-department review packets, CEO gate, arbitrations and final document."""
+    from data.pipelines.rfp_intake import approval_rules as rules
+
+    if not decisions and not arbitrations and ticket.status not in ("esperando_aprobación", "terminado"):
+        return None
+    metadata = (handoff.payload.get("metadata") if handoff else None) or {}
+    active = {s.get("department_id") for s in (handoff.payload.get("sections", []) if handoff else [])}
+    ceo_decisions = [d for d in decisions if d.department_id == rules.CEO]
+    return {
+        "departments": [
+            {
+                "department_id": section.department_id,
+                "approver": section.owner,
+                "approval_status": section.approval_status,
+                "awaiting": section.generation_status == "esperando_aprobacion" and section.approval_status == "pendiente",
+                "approved_at": _iso(section.approved_at) or None,
+                "approval_requested_at": _iso(section.approval_requested_at) or None,
+                "change_rounds": section.change_rounds or 0,
+                "packet": rules.approval_packet(section, metadata),
+            }
+            for section in sections
+            if section.department_id in active
+        ],
+        "max_change_rounds": rules.MAX_CHANGE_ROUNDS,
+        "ceo": {
+            "required": bool(metadata.get("requires_ceo_approval")),
+            "approver": rules.approver_for(rules.CEO),
+            "awaiting": ticket.stage == "aprobacion_ceo",
+            "status": ({"aprobar": "aprobado", "rechazar": "rechazado"}.get(ceo_decisions[-1].decision) if ceo_decisions else "pendiente"),
+        },
+        "decisions": [
+            {
+                "department_id": d.department_id, "decision": d.decision, "approver": d.approver, "decided_by": d.decided_by,
+                "comments": d.comments, "forced_by_trigger": d.forced_by_trigger, "created_at": _iso(d.created_at),
+            }
+            for d in decisions
+        ],
+        "arbitrations": [
+            {
+                "trigger_id": a.trigger_id, "arbiter": a.arbiter, "resolution": a.resolution, "departments": a.departments,
+                "round": a.round, "created_at": _iso(a.created_at),
+            }
+            for a in arbitrations
+        ],
+        "final_document": None
+        if final_document is None
+        else {
+            "generated_at": _iso(final_document.generated_at),
+            "total_estimated_value": final_document.total_estimated_value,
+            "sections": final_document.sections,
+            "content": final_document.content,
+            "download_url": f"/rfp/tickets/{ticket.ticket_id}/final-document",
+        },
+    }
+
+
+class ApprovalRequest(BaseModel):
+    decision: str = Field(description="aprobar | solicitar_cambios | rechazar")
+    approver: str = Field(description="Responsable del BRIEFING: Camila Ospina, Felipe Guerrero, Lucía Fernández, Jake Morrison o Mariana Restrepo (CEO)")
+    comments: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/tickets/{ticket_id}/approvals/{department_id}", status_code=status.HTTP_202_ACCEPTED)
+def decide_rfp_section(
+    body: ApprovalRequest,
+    ticket_id: str = Path(description="ticket en esperando_aprobación"),
+    department_id: str = Path(description="department_id del BRIEFING o «ceo»"),
+    current_user: UserResponse = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Human decision at the approval point. Validated here, then the branch is resumed in the worker."""
+    from data.pipelines.rfp_intake import approval_rules as rules
+    from data.pipelines.rfp_intake import store
+
+    if not TICKET_ID.match(ticket_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
+    try:
+        ticket = store.get_ticket(ticket_id)
+        section = store.get_section(ticket_id, department_id) if department_id != rules.CEO else None
+    except Exception as exc:
+        raise _unavailable(exc, "approval") from exc
+    if ticket is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
+    if ticket.status != "esperando_aprobación":
+        raise HTTPException(status.HTTP_409_CONFLICT, "Este ticket no está esperando aprobaciones.")
+    if department_id == rules.CEO:
+        if ticket.stage != "aprobacion_ceo":
+            raise HTTPException(status.HTTP_409_CONFLICT, "La aprobación de la CEO todavía no está abierta.")
+        change_rounds = 0
+    else:
+        if section is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Este departamento no participa en la propuesta.")
+        if section.generation_status != "esperando_aprobacion" or section.approval_status != "pendiente":
+            raise HTTPException(status.HTTP_409_CONFLICT, "Esta sección no está esperando aprobación ahora mismo.")
+        change_rounds = section.change_rounds or 0
+    raw = {**body.model_dump(), "decided_by": current_user.email}
+    try:
+        decision = rules.validate_decision(raw, department_id, change_rounds=change_rounds)
+    except rules.InvalidDecision as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    try:
+        from services.async_tasks import rfp_tasks
+
+        if department_id == rules.CEO:
+            rfp_tasks.resume_rfp_ceo.delay(ticket_id, decision)
+        else:
+            rfp_tasks.resume_rfp_department.delay(ticket_id, department_id, decision)
+    except Exception as exc:
+        raise _unavailable(exc, "enqueue approval") from exc
+    return {"ticket_id": ticket_id, "department_id": department_id, "decision": decision["decision"], "status": "registrada"}
+
+
+@router.get("/tickets/{ticket_id}/final-document", response_class=PlainTextResponse)
+def download_final_document(
+    ticket_id: str = Path(description="ticket terminado"),
+    _current_user: UserResponse = Depends(get_current_user),
+) -> PlainTextResponse:
+    from data.pipelines.rfp_intake import store
+
+    if not TICKET_ID.match(ticket_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
+    try:
+        document = store.get_final_document(ticket_id)
+    except Exception as exc:
+        raise _unavailable(exc, "final document") from exc
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "El documento final todavía no existe.")
+    return PlainTextResponse(
+        document.content,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{ticket_id}_propuesta.md"'},
+    )
+
+
+@router.get("/tickets/{ticket_id}/trace")
+def get_rfp_trace(
+    ticket_id: str = Path(description="ticket"),
+    _current_user: UserResponse = Depends(get_current_user),
+) -> list[dict[str, Any]]:
+    """What each agent did and in which order, from the upload (Part 1) to the final document (Part 3)."""
+    from data.pipelines.rfp_intake import store
+
+    if not TICKET_ID.match(ticket_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
+    try:
+        events = store.get_trace(ticket_id)
+    except Exception as exc:
+        raise _unavailable(exc, "trace") from exc
+    return [
+        {
+            "id": e.id, "part": e.part, "thread_id": e.thread_id, "node": e.node, "agent": e.agent,
+            "input": e.input, "output": e.output, "error": e.error, "timestamp": _iso(e.created_at),
+        }
+        for e in events
+    ]
 
 
 @router.post("/tickets/{ticket_id}/proposal", response_model=TicketAccepted, status_code=status.HTTP_202_ACCEPTED)

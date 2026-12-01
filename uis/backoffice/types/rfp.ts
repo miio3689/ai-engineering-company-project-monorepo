@@ -149,4 +149,74 @@ export interface RfpTicketDetail extends RfpTicketSummary {
     needs_human_review: string[];
     kpis: { max_iterations: number; average_iterations: number; sections_passed_first_try: number } | null;
   } | null;
+  approval: RfpApproval | null;
+}
+
+export type RfpDecision = "aprobar" | "solicitar_cambios" | "rechazar";
+
+/** Paquete mínimo que ve el aprobador para decidir sin releer todo el documento. */
+export interface RfpApprovalPacket {
+  approver: string;
+  provisional: boolean;
+  iterations: number | null;
+  change_rounds: number;
+  max_change_rounds: number;
+  evaluation: {
+    overall_pass: boolean | null;
+    readability: boolean | null;
+    relevance: boolean | null;
+    missing_aspects: string[];
+    compliance: boolean | null;
+    violations: string[];
+  };
+  client_prices: RfpPriceItem[];
+  open_questions: string[];
+  conflicts: string[];
+  allowed_decisions: RfpDecision[];
+}
+
+export interface RfpDepartmentApproval {
+  department_id: string;
+  approver: string;
+  approval_status: "pendiente" | "aprobado" | "rechazado";
+  awaiting: boolean;
+  approved_at: string | null;
+  approval_requested_at: string | null;
+  change_rounds: number;
+  packet: RfpApprovalPacket;
+}
+
+export interface RfpApproval {
+  departments: RfpDepartmentApproval[];
+  max_change_rounds: number;
+  ceo: { required: boolean; approver: string; awaiting: boolean; status: string };
+  decisions: {
+    department_id: string;
+    decision: RfpDecision;
+    approver: string;
+    decided_by: string | null;
+    comments: string | null;
+    forced_by_trigger: string | null;
+    created_at: string;
+  }[];
+  arbitrations: { trigger_id: string; arbiter: string; resolution: string; departments: string[]; round: number; created_at: string }[];
+  final_document: {
+    generated_at: string;
+    total_estimated_value: { usd: number | null; cop: number | null; source: string } | null;
+    sections: { department_id: string; approver: string | null; approved_at: string | null }[];
+    content: string;
+    download_url: string;
+  } | null;
+}
+
+export interface RfpTraceEvent {
+  id: number;
+  part: number;
+  thread_id: string | null;
+  node: string;
+  agent: string;
+  input: Record<string, unknown>;
+  output: Record<string, unknown>;
+  error: string | null;
+  timestamp: string;
 }
