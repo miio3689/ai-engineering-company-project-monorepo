@@ -609,3 +609,32 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
   - `brasaland-request-1.pdf` (Sunset Bay Resorts): `analisis_completo` con los cuatro departamentos y aprobación de la CEO (75.000 USD/año).
   - `brasaland-request-2.pdf` (Andes Tech Solutions): `analisis_completo` con `marketing`, `operaciones` y `procurement`, sin `training` y con el presupuesto como dato faltante.
   - `brasaland-request-3.pdf` (franquicia): `descartado`.
+
+## Flujo agéntico de RFPs, Parte 2: generación de respuestas (Hito 9)
+
+- Entrada: el handoff de la Parte 1 (`rfp_handoff`, `ticket_id` + payload del synthesizer), tomado de forma atómica (`pendiente` → `tomado`). Nunca se vuelve a leer el PDF.
+  - Arranca sola al terminar la Parte 1 (tarea Celery `rfp_intake.generate_proposal`).
+  - También desde `POST /rfp/tickets/{id}/proposal` (botón en la UI) o `scripts/rfp_intake.py generate`.
+- Grafo `data/pipelines/rfp_intake/proposal_graph.py`:
+  - El assignment orchestrator lanza con `Send` un subgrafo por departamento, en paralelo.
+  - Dentro de cada subgrafo: generador → tres evaluadores en paralelo (legibilidad, pertinencia y cumplimiento, cada uno en su propia clave del estado) → `judge`.
+  - Si la sección falla, vuelve al generador con `feedback_for_generator`, hasta 3 iteraciones (`RFP_MAX_ITERATIONS`).
+- Generadores por departamento (`generation.py`), cada uno con su formato de sección. Los precios van estructurados en COP y USD a la tasa de referencia `RFP_COP_PER_USD` (por defecto 4.000). Usan la base de conocimiento del Hito 7 de forma opcional.
+- Evaluadores (`evaluation.py`):
+  - Legibilidad con `py-readability-metrics`.
+  - Pertinencia: aspectos clave cubiertos, contradicciones y cifras del cliente inventadas.
+  - Cumplimiento: reglas deterministas del BRIEFING §5 (`precio-cop-usd`, `pilares-marca`, `montaje-min-10-dias`, `sin-competidores`, `validez-30-dias`, `aprobacion-ceo-50k`).
+- `EvaluationResult` por sección: `readability`, `relevance`, `compliance`, `overall_pass` y `feedback_for_generator`.
+- Persistencia en PostgreSQL:
+  - `rfp_department_section` añade `draft_content`, `evaluation_results`, `generation_status`, `iterations` y `price_items` (columnas añadidas con `ALTER TABLE` idempotente).
+  - `rfp_section_iteration` guarda cada borrador con su evaluación.
+  - `rfp_approval_handoff` es el contrato con la Parte 3 (`esperando_aprobación`).
+- Estados del ticket: `generando_borrador` → `en_evaluación` → `needs_human_review` si alguna sección agota las iteraciones. Si todas pasan, queda en `en_evaluación` con `stage = listo_para_aprobacion`. Una sección `needs_human_review` conserva su último borrador y su evaluación y va igualmente a la Parte 3.
+- UI `/rfp`: borrador por departamento, resultado de cada evaluador, reglas incumplidas, historial del ciclo, aviso de borrador provisional y handoff a la Parte 3.
+- Tests:
+  - 32 en `tests/pipelines/test_rfp_proposal.py`: generadores, evaluadores, fallo de cumplimiento anclado a la regla de 10 días hábiles, ciclo con reintento, límite de iteraciones, API y enrutamiento desde la Parte 1.
+  - 8 de UI.
+  - Suite completa de Python: 393; typecheck, lint y build del backoffice OK.
+- Verificación en vivo (Docker + Supabase + modelo 4Geeks) con los tickets de los PDF del BRIEFING:
+  - `brasaland-request-2.pdf`: las 3 secciones pasan (1,33 iteraciones de media). El ticket queda en `en_evaluación` / `listo_para_aprobacion`.
+  - `brasaland-request-1.pdf`: marketing, operaciones y training pasan. Procurement supone un volumen que la RFP no da, agota las 3 iteraciones y queda `needs_human_review`, incluida en el handoff a la Parte 3.
