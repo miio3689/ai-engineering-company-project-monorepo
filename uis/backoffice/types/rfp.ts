@@ -9,6 +9,17 @@ export type RfpTicketStatus =
   | "esperando_aprobación"
   | "terminado";
 
+/** Payload de `event: rfp_ticket_created` (GET /events/stream): campos del ticket, sin sobre. */
+export interface RfpTicketCreated {
+  ticket_id: string;
+  rfp_id: string;
+  client_name: string | null;
+  location: string | null;
+  service_type: string | null;
+  status: RfpTicketStatus;
+  created_at: string;
+}
+
 export interface RfpTicketAccepted {
   ticket_id: string;
   rfp_id: string;

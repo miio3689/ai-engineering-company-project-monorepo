@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { type LiveState, connectRealtimeEvents, mergeCreatedTicket } from "@/services/realtime-events";
 import { generateRfpProposal, getRfpTicket, listRfpTickets, submitRfpDecision, uploadRfp } from "@/services/rfp";
-import type { RfpDecision, RfpTicketDetail, RfpTicketSummary } from "@/types/rfp";
+import type { RfpDecision, RfpTicketCreated, RfpTicketDetail, RfpTicketSummary } from "@/types/rfp";
 
 const POLL_MS = 3000;
 
@@ -76,6 +77,32 @@ export function useRfpTickets() {
     return () => controller.abort();
   }, []);
 
+  // Real-time: new RFP tickets are pushed by the server (SSE), no reload and no refetch per event.
+  const [live, setLive] = useState<LiveState>({ state: "connecting" });
+  const [arrivals, setArrivals] = useState<RfpTicketCreated[]>([]);
+  const announced = useRef(new Set<string>());
+  useEffect(() => {
+    const connection = connectRealtimeEvents({
+      onTicketCreated(created) {
+        setTickets((previous) => mergeCreatedTicket(previous, created)); // dedupe by ticket_id
+        if (!announced.current.has(created.ticket_id)) {
+          announced.current.add(created.ticket_id);
+          setArrivals((previous) => [created, ...previous].slice(0, 5));
+        }
+      },
+      // Away longer than the server replay window: one refetch of the list, then SSE again.
+      onResync() {
+        void refreshList();
+      },
+      onState: setLive,
+    });
+    return () => connection.close();
+  }, [refreshList]);
+
+  const dismissArrival = useCallback((ticketId: string) => {
+    setArrivals((previous) => previous.filter((arrival) => arrival.ticket_id !== ticketId));
+  }, []);
+
   const select = useCallback((ticketId: string) => {
     selectedRef.current = ticketId;
     setSelectedId(ticketId);
@@ -146,6 +173,9 @@ export function useRfpTickets() {
 
   return {
     tickets,
+    live,
+    arrivals,
+    dismissArrival,
     decide,
     decisionError,
     proposalError,

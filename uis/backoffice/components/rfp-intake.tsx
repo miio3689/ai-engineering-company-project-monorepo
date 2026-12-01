@@ -9,6 +9,7 @@ import {
   FinalDocumentPanel,
   TracePanel,
 } from "@/components/rfp-approval";
+import { LiveIndicator, RfpArrivals } from "@/components/rfp-live-notifications";
 import { useRfpTickets } from "@/hooks/use-rfp-tickets";
 import {
   SECTION_STATUS_LABELS,
@@ -341,8 +342,9 @@ function TicketDetail({
 export default function RfpIntake() {
   const {
     tickets, loaded, selectedId, detail, listError, detailError, uploadError, uploading, select, upload, reload,
-    generateProposal, proposalError, decide, decisionError,
+    generateProposal, proposalError, decide, decisionError, live, arrivals, dismissArrival,
   } = useRfpTickets();
+  const arrivalIds = new Set(arrivals.map((arrival) => arrival.ticket_id));
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -360,6 +362,14 @@ export default function RfpIntake() {
 
   return (
     <div className="grid gap-6">
+      <RfpArrivals
+        arrivals={arrivals}
+        onOpen={(ticketId) => {
+          select(ticketId);
+          dismissArrival(ticketId);
+        }}
+        onDismiss={dismissArrival}
+      />
       <form onSubmit={handleSubmit} className={`${card} grid gap-3`}>
         <label htmlFor="rfp-file" className="font-semibold text-gray-900">Nueva RFP (PDF)</label>
         <input
@@ -388,7 +398,9 @@ export default function RfpIntake() {
 
       <section className={`${card} grid gap-3`}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-gray-900">Tickets</h2>
+          <h2 className="flex flex-wrap items-center gap-3 text-lg font-bold text-gray-900">
+            Tickets <LiveIndicator live={live} />
+          </h2>
           <button type="button" onClick={reload} className="rounded-lg border border-gray-300 px-3 py-1 text-sm hover:bg-gray-50">Actualizar</button>
         </div>
         {listError && <p role="alert" className="text-sm text-red-800">{listError}</p>}
@@ -406,7 +418,12 @@ export default function RfpIntake() {
                   className={`grid w-full gap-1 rounded-lg px-3 py-2 text-left transition hover:bg-orange-50 sm:grid-cols-[1fr_auto] ${selectedId === ticket.ticket_id ? "bg-orange-50" : ""}`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-semibold text-gray-900">{ticket.client_name ?? ticket.original_filename}</span>
+                    <span className="block truncate font-semibold text-gray-900">
+                      {arrivalIds.has(ticket.ticket_id) && (
+                        <span className="mr-2 rounded-full bg-indigo-600 px-2 py-0.5 align-middle text-xs font-bold text-white">Nueva</span>
+                      )}
+                      {ticket.client_name ?? ticket.original_filename}
+                    </span>
                     <span className="block truncate text-xs text-gray-500">
                       {ticket.ticket_id} · {formatDate(ticket.created_at)}
                       {ticket.departments_needed.length > 0 && ` · ${ticket.departments_needed.join(", ")}`}
