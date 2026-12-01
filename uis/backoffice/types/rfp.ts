@@ -95,6 +95,41 @@ export interface RfpMetadata {
   markdown_chars: number;
 }
 
+export type RfpSectionStatus = "pendiente" | "generando" | "evaluando" | "evaluacion_superada" | "needs_human_review";
+
+export interface RfpPriceItem {
+  concepto: string;
+  tipo: "precio_cliente" | "costo_interno";
+  unidad: string;
+  cop: number | null;
+  usd: number | null;
+  base: string;
+}
+
+/** EvaluationResult de la Parte 2 (legibilidad / pertinencia / compliance). */
+export interface RfpEvaluationResult {
+  section_id: string;
+  department_id: string;
+  iteration: number;
+  readability: { pass: boolean; score: number | null; details: { words: number; avg_words_per_sentence: number; problems: string[] } };
+  relevance: { pass: boolean; missing_aspects: string[]; details: { covered: number; total: number; contradictions: string[] } };
+  compliance: { pass: boolean; rule_ids: string[]; violations: { rule_id: string; rule: string; detail: string; evidence: string | null }[] };
+  overall_pass: boolean;
+  feedback_for_generator: string;
+}
+
+export interface RfpSection {
+  department_id: string;
+  owner: string;
+  draft_content: string | null;
+  evaluation_results: RfpEvaluationResult | null;
+  generation_status: RfpSectionStatus | null;
+  iterations: number | null;
+  price_items: RfpPriceItem[] | null;
+  approval_status: string;
+  history: { iteration: number; overall_pass: boolean | null; feedback_for_generator: string | null; created_at: string }[];
+}
+
 export interface RfpTicketDetail extends RfpTicketSummary {
   raw_pdf_path: string;
   classification: {
@@ -106,4 +141,12 @@ export interface RfpTicketDetail extends RfpTicketSummary {
   metadata: RfpMetadata | null;
   synthesis: RfpSynthesis | null;
   handoff: { target_stage: string; status: string; created_at: string } | null;
+  sections: RfpSection[];
+  approval_handoff: {
+    target_stage: string;
+    status: string;
+    created_at: string;
+    needs_human_review: string[];
+    kpis: { max_iterations: number; average_iterations: number; sections_passed_first_try: number } | null;
+  } | null;
 }

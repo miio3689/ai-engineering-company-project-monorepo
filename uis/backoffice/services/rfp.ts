@@ -71,15 +71,41 @@ export async function getRfpTicket(ticketId: string, signal?: AbortSignal): Prom
   return payload as RfpTicketDetail;
 }
 
-/** Un ticket sigue "vivo" (hay que seguir consultando) mientras se analiza sin error. */
-export function isTicketInProgress(ticket: Pick<RfpTicketSummary, "status" | "error">): boolean {
-  return ticket.status === "analizando" && !ticket.error;
+/** Parte 2 bajo demanda: encola la redacción de un ticket analizado (normalmente es automática). */
+export async function generateRfpProposal(ticketId: string): Promise<RfpTicketAccepted> {
+  const response = await apiRequest(`/rfp/tickets/${encodeURIComponent(ticketId)}/proposal`, { method: "POST" });
+  if (response.status === 503) throw new Error(RFP_UNAVAILABLE_MESSAGE);
+  if (response.status === 409) {
+    throw new Error("Este ticket no tiene un análisis pendiente de redactar o ya se está redactando.");
+  }
+  if (response.status !== 202) throw new Error(await buildApiErrorMessage(response));
+  const payload = await readJsonResponse<unknown>(response);
+  if (!isRecord(payload) || typeof payload.ticket_id !== "string") throw new Error(INVALID_API_RESPONSE_MESSAGE);
+  return payload as unknown as RfpTicketAccepted;
+}
+
+/** El flujo sigue trabajando en el ticket (hay que seguir consultando) mientras no haya error. */
+export function isTicketInProgress(ticket: Pick<RfpTicketSummary, "status" | "error" | "stage">): boolean {
+  if (ticket.error) return false;
+  if (ticket.status === "analizando" || ticket.status === "generando_borrador") return true;
+  return ticket.status === "en_evaluación" && ticket.stage !== "listo_para_aprobacion";
 }
 
 export const STATUS_LABELS: Record<string, string> = {
   analizando: "Analizando",
   descartado: "Descartado",
   analisis_completo: "Análisis completo",
+  generando_borrador: "Generando borrador",
+  "en_evaluación": "En evaluación",
+  needs_human_review: "Necesita revisión humana",
+};
+
+export const SECTION_STATUS_LABELS: Record<string, string> = {
+  pendiente: "Pendiente",
+  generando: "Generando borrador",
+  evaluando: "Evaluando",
+  evaluacion_superada: "Evaluación superada",
+  needs_human_review: "Revisión humana: borrador provisional",
 };
 
 export const STAGE_LABELS: Record<string, string> = {
@@ -91,7 +117,11 @@ export const STAGE_LABELS: Record<string, string> = {
   analizando_departamentos: "Departamentos analizando",
   sintetizando: "Sintetizando para Marketing",
   descartado: "Descartado",
-  analisis_completo: "Listo para la Parte 2",
+  analisis_completo: "Análisis listo; redacción en cola",
+  generando_borradores: "Generadores redactando las secciones",
+  evaluando: "Evaluadores revisando las secciones",
+  listo_para_aprobacion: "Propuesta evaluada: lista para aprobación (Parte 3)",
+  revision_humana: "Alguna sección agotó las iteraciones: revisión humana",
 };
 
 export const SERVICE_LABELS: Record<string, string> = {
