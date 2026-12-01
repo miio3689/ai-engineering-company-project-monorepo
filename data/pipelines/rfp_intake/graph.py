@@ -31,6 +31,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
 from data.pipelines.rfp_intake import agents, conversion, store
+from data.pipelines.rfp_intake.tracing import traced
 from data.pipelines.rfp_intake.departments import DEPARTMENTS, OWNER_DEPARTMENT, SERVICE_TYPES
 from data.pipelines.rfp_intake.models import STATUS_COMPLETE, STATUS_DISCARDED
 
@@ -238,14 +239,18 @@ def handoff(state: IntakeState) -> dict[str, Any]:
 
 def build_graph():
     graph = StateGraph(IntakeState)
-    graph.add_node("convert_pdf", convert_pdf)
-    graph.add_node("classify", classify)
-    graph.add_node("discard", discard)
-    graph.add_node("extract_metadata", extract_metadata)
-    graph.add_node("orchestrate", orchestrate)
-    graph.add_node("department_worker", department_worker)
-    graph.add_node("synthesize", synthesize)
-    graph.add_node("handoff", handoff)
+    # Every node is traced (agent, input, output, timestamp) in rfp_trace_event.
+    graph.add_node("convert_pdf", traced("convert_pdf", "conversor_pdf_markitdown", 1)(convert_pdf))
+    graph.add_node("classify", traced("classify", "agente_clasificador", 1)(classify))
+    graph.add_node("discard", traced("discard", "descarte", 1)(discard))
+    graph.add_node("extract_metadata", traced("extract_metadata", "agente_extractor_metadatos", 1)(extract_metadata))
+    graph.add_node("orchestrate", traced("orchestrate", "orquestador", 1)(orchestrate))
+    graph.add_node(
+        "department_worker",
+        traced("department_worker", lambda s: f"worker:{s['assignment']['department_id']}", 1)(department_worker),
+    )
+    graph.add_node("synthesize", traced("synthesize", "synthesizer", 1)(synthesize))
+    graph.add_node("handoff", traced("handoff", "enrutador_a_parte_2", 1)(handoff))
 
     graph.add_edge(START, "convert_pdf")
     graph.add_edge("convert_pdf", "classify")

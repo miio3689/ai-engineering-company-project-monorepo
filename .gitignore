@@ -31,3 +31,6 @@ data/mcp_runs/
 
 # RFP intake (Hito 9): uploaded client PDFs and their Markdown are runtime artefacts.
 data/raw/rfp/
+
+# RFP approval graphs (Hito 9, Part 3): LangGraph checkpoints and generated final documents.
+data/rfp_runs/

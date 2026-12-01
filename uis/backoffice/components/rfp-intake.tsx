@@ -2,6 +2,13 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
+import {
+  ArbitrationList,
+  CeoApprovalPanel,
+  DepartmentApprovalPanel,
+  FinalDocumentPanel,
+  TracePanel,
+} from "@/components/rfp-approval";
 import { useRfpTickets } from "@/hooks/use-rfp-tickets";
 import {
   SECTION_STATUS_LABELS,
@@ -11,7 +18,9 @@ import {
   isTicketInProgress,
   validateRfpFile,
 } from "@/services/rfp";
-import type { RfpSection, RfpTicketDetail, RfpTicketSummary, RfpWorkstream } from "@/types/rfp";
+import type { RfpDecision, RfpDepartmentApproval, RfpSection, RfpTicketDetail, RfpTicketSummary, RfpWorkstream } from "@/types/rfp";
+
+type Decide = (departmentId: string, body: { decision: RfpDecision; approver: string; comments?: string }) => Promise<boolean>;
 
 const card = "rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6";
 
@@ -120,8 +129,15 @@ function SectionDraft({ section, maxIterations }: { section: RfpSection; maxIter
 }
 
 function WorkstreamCard({
-  workstream, section, maxIterations,
-}: { workstream: RfpWorkstream; section?: RfpSection; maxIterations: number | null }) {
+  workstream, section, maxIterations, approval, onDecide, decisionError,
+}: {
+  workstream: RfpWorkstream;
+  section?: RfpSection;
+  maxIterations: number | null;
+  approval?: RfpDepartmentApproval;
+  onDecide: Decide;
+  decisionError: string | null;
+}) {
   return (
     <article className="grid gap-3 rounded-xl border border-orange-200 bg-orange-50/40 p-4">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
@@ -153,6 +169,9 @@ function WorkstreamCard({
       <List title="Datos que faltan en la RFP" items={workstream.missing_data} tone="text-amber-900" />
       <List title="Preguntas abiertas" items={workstream.open_questions} />
       <List title="Riesgos" items={workstream.risks} tone="text-red-900" />
+      {approval && (
+        <DepartmentApprovalPanel approval={approval} departmentId={workstream.department_id} onDecide={onDecide} error={decisionError} />
+      )}
       {section && section.generation_status && <SectionDraft section={section} maxIterations={maxIterations} />}
     </article>
   );
@@ -163,8 +182,14 @@ function money(value: number | null | undefined): string | null {
 }
 
 function TicketDetail({
-  ticket, onGenerate, proposalError,
-}: { ticket: RfpTicketDetail; onGenerate: (ticketId: string) => void; proposalError: string | null }) {
+  ticket, onGenerate, proposalError, onDecide, decisionError,
+}: {
+  ticket: RfpTicketDetail;
+  onGenerate: (ticketId: string) => void;
+  proposalError: string | null;
+  onDecide: Decide;
+  decisionError: string | null;
+}) {
   const metadata = ticket.metadata;
   const synthesis = ticket.synthesis;
   const readability = metadata?.readability;
@@ -258,6 +283,9 @@ function TicketDetail({
                 workstream={workstream}
                 section={ticket.sections.find((s) => s.department_id === workstream.department_id)}
                 maxIterations={ticket.approval_handoff?.kpis?.max_iterations ?? null}
+                approval={ticket.approval?.departments.find((d) => d.department_id === workstream.department_id)}
+                onDecide={onDecide}
+                decisionError={decisionError}
               />
             ))}
           </div>
@@ -284,6 +312,9 @@ function TicketDetail({
             </button>
           )}
           {proposalError && <p role="alert" className="text-sm font-semibold text-red-800">{proposalError}</p>}
+          {ticket.approval && <FinalDocumentPanel ticketId={ticket.ticket_id} approval={ticket.approval} />}
+          {ticket.approval && <CeoApprovalPanel approval={ticket.approval} onDecide={onDecide} error={decisionError} />}
+          {ticket.approval && <ArbitrationList approval={ticket.approval} />}
           {ticket.approval_handoff && (
             <div className={`rounded-lg p-3 text-sm ${ticket.approval_handoff.needs_human_review.length ? "bg-red-50 text-red-900" : "bg-green-50 text-green-900"}`}>
               <p className="font-semibold">
@@ -310,7 +341,7 @@ function TicketDetail({
 export default function RfpIntake() {
   const {
     tickets, loaded, selectedId, detail, listError, detailError, uploadError, uploading, select, upload, reload,
-    generateProposal, proposalError,
+    generateProposal, proposalError, decide, decisionError,
   } = useRfpTickets();
   const [file, setFile] = useState<File | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -390,7 +421,16 @@ export default function RfpIntake() {
       </section>
 
       {detailError && <p role="alert" className="text-sm text-red-800">{detailError}</p>}
-      {detail && <TicketDetail ticket={detail} onGenerate={(id) => void generateProposal(id)} proposalError={proposalError} />}
+      {detail && (
+        <TicketDetail
+          ticket={detail}
+          onGenerate={(id) => void generateProposal(id)}
+          proposalError={proposalError}
+          onDecide={(departmentId, body) => decide(detail.ticket_id, departmentId, body)}
+          decisionError={decisionError}
+        />
+      )}
+      {detail && <TracePanel key={detail.ticket_id} ticketId={detail.ticket_id} />}
     </div>
   );
 }

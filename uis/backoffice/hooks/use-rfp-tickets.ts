@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { generateRfpProposal, getRfpTicket, listRfpTickets, uploadRfp } from "@/services/rfp";
-import type { RfpTicketDetail, RfpTicketSummary } from "@/types/rfp";
+import { generateRfpProposal, getRfpTicket, listRfpTickets, submitRfpDecision, uploadRfp } from "@/services/rfp";
+import type { RfpDecision, RfpTicketDetail, RfpTicketSummary } from "@/types/rfp";
 
 const POLL_MS = 3000;
 
@@ -11,7 +11,9 @@ const POLL_MS = 3000;
 function stillWorking(ticket: Pick<RfpTicketSummary, "status" | "stage">): boolean {
   return ticket.status === "analizando"
     || ticket.status === "generando_borrador"
-    || (ticket.status === "en_evaluación" && ticket.stage !== "listo_para_aprobacion");
+    || (ticket.status === "en_evaluación" && ticket.stage !== "listo_para_aprobacion")
+    // Part 3: branches resume in the worker after each decision.
+    || ticket.status === "esperando_aprobación";
 }
 
 /**
@@ -125,8 +127,27 @@ export function useRfpTickets() {
     }
   }, [refreshList, refreshDetail]);
 
+  const [decisionError, setDecisionError] = useState<string | null>(null);
+  const decide = useCallback(async (
+    ticketId: string,
+    departmentId: string,
+    body: { decision: RfpDecision; approver: string; comments?: string },
+  ) => {
+    setDecisionError(null);
+    try {
+      await submitRfpDecision(ticketId, departmentId, body);
+      await refreshDetail(ticketId);
+      return true;
+    } catch (caught: unknown) {
+      setDecisionError(caught instanceof Error ? caught.message : "No se pudo registrar la decisión.");
+      return false;
+    }
+  }, [refreshDetail]);
+
   return {
     tickets,
+    decide,
+    decisionError,
     proposalError,
     generateProposal,
     loaded,

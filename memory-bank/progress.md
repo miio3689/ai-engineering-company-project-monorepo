@@ -638,3 +638,31 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Verificación en vivo (Docker + Supabase + modelo 4Geeks) con los tickets de los PDF del BRIEFING:
   - `brasaland-request-2.pdf`: las 3 secciones pasan (1,33 iteraciones de media). El ticket queda en `en_evaluación` / `listo_para_aprobacion`.
   - `brasaland-request-1.pdf`: marketing, operaciones y training pasan. Procurement supone un volumen que la RFP no da, agota las 3 iteraciones y queda `needs_human_review`, incluida en el handoff a la Parte 3.
+
+## Flujo agéntico de RFPs, Parte 3: aprobación y cierre (Hito 9)
+
+- Arranca sola al terminar la Parte 2 (tarea `rfp_intake.start_approvals`, que toma `rfp_approval_handoff`) y deja el ticket en `esperando_aprobación`.
+- Una rama LangGraph por departamento activo (`thread_id = rfp-{ticket_id}:{department_id}`):
+  - `interrupt()` en `await_approval`, con `SqliteSaver` en `data/rfp_runs/checkpoints.sqlite`.
+  - `resume_department` es el punto de entrada explícito: valida la decisión y continúa desde el `interrupt` sin reiniciar.
+  - "Solicitar cambios" vuelve al generador y los evaluadores de la Parte 2 dentro de la misma rama.
+- Coordinador por ticket (`thread_id = rfp-{ticket_id}`): detecta en el estado estructurado los triggers del BRIEFING §7 (`setup-sla-breach`, `cost-vs-feasibility`, `ceo-threshold`).
+  - El nodo `arbitrate` aplica la regla del árbitro fijo (Felipe Guerrero, Camila Ospina o Mariana Restrepo).
+  - La puerta de la CEO es un `interrupt` por encima de 50.000 USD/año.
+  - El ultimate document synthesizer genera el documento final solo con todas las aprobaciones; después el ticket pasa a `terminado`.
+- Límites en código: 2 rondas de cambios por sección, 2 rondas de arbitraje por ticket (después, Camila escala) y las 3 iteraciones generador-evaluador de la Parte 2.
+- Validación de la respuesta humana (decisión, responsable del BRIEFING, comentarios y límite) en el API (422) y en el resume.
+- Trazabilidad: cada ejecución de nodo de las Partes 1 a 3 (agente, input, output, timestamp, `thread_id`) en `rfp_trace_event` y, en la Parte 3, también en el estado. Se consulta con `GET /rfp/tickets/{id}/trace`, el panel de la UI y `scripts/rfp_intake.py trace`.
+- PostgreSQL: `rfp_approval_decision`, `rfp_arbitration`, `rfp_final_document`, `rfp_trace_event` y columnas nuevas de aprobación en `rfp_department_section`.
+- API existente:
+  - `POST /rfp/tickets/{id}/approvals/{department_id|ceo}` (202, la reanudación corre en el worker);
+  - `GET /rfp/tickets/{id}/final-document`;
+  - `GET /rfp/tickets/{id}/trace`.
+- UI `/rfp`: panel de aprobación por departamento, panel de la CEO, arbitrajes, documento final con descarga y traza completa.
+- Ajustes de consistencia entre partes:
+  - `training` se activa de forma determinista cuando la RFP pide un menú o plato *signature* o de autor, una receta nueva o una certificación (request-1 activaba o no `training` según el modelo).
+  - Una segunda pasada del coordinador ya no vuelve a sintetizar el documento.
+- Tests: 21 en `tests/pipelines/test_rfp_approval.py`, el E2E de las Partes 1→3 con aprobaciones simuladas en `tests/pipelines/test_rfp_e2e.py` y 11 de UI. Suite de Python: 417, estable también en un contenedor Linux como el del CI.
+- Verificación en vivo (Docker + Supabase + modelo 4Geeks):
+  - `brasaland-request-1.pdf` con `scripts/rfp_e2e.py`: 4 departamentos, cambios pedidos por Camila, 4 aprobaciones, CEO, documento final y `terminado` en 143 s, con 100 nodos trazados.
+  - `brasaland-request-2.pdf` por el camino de Celery (Parte 1 → 2 → 3 encadenadas solas): procurement aprobada mientras marketing y operaciones seguían en pausa, documento final y `terminado`.

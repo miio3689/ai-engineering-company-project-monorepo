@@ -13,6 +13,7 @@ a second HTTP API. It reads and writes the same PostgreSQL tables.
     python scripts/rfp_intake.py generate --pending             # Part 2 for every pending handoff
     python scripts/rfp_intake.py generate TCK-xxxxxxxxxxxx --again    # draft it again
     python scripts/rfp_intake.py evaluations TCK-xxxxxxxxxxxx   # drafts and EvaluationResults
+    python scripts/rfp_intake.py trace TCK-xxxxxxxxxxxx         # every agent, in order (Parts 1-3)
 """
 
 from __future__ import annotations
@@ -120,6 +121,13 @@ def cmd_evaluations(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_trace(args: argparse.Namespace) -> int:
+    for event in store.get_trace(args.ticket_id):
+        flag = f"  ERROR {event.error}" if event.error else ""
+        print(f"P{event.part} {event.created_at:%H:%M:%S} {event.agent:<45} {event.node:<20} {event.thread_id or ''}{flag}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -142,6 +150,9 @@ def main() -> int:
     evaluations.add_argument("ticket_id")
     evaluations.add_argument("--drafts", action="store_true", help="print every draft too")
     evaluations.set_defaults(func=cmd_evaluations)
+    trace = commands.add_parser("trace")
+    trace.add_argument("ticket_id")
+    trace.set_defaults(func=cmd_trace)
     args = parser.parse_args()
     return args.func(args)
 

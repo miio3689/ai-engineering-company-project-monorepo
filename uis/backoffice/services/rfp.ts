@@ -4,7 +4,7 @@ import {
   buildApiErrorMessage,
   readJsonResponse,
 } from "@/services/api-errors";
-import type { RfpTicketAccepted, RfpTicketDetail, RfpTicketSummary } from "@/types/rfp";
+import type { RfpDecision, RfpTicketAccepted, RfpTicketDetail, RfpTicketSummary, RfpTraceEvent } from "@/types/rfp";
 
 export const RFP_UNAVAILABLE_MESSAGE =
   "El servicio de RFPs no está disponible en este momento. Inténtalo de nuevo en unos minutos.";
@@ -72,6 +72,60 @@ export async function getRfpTicket(ticketId: string, signal?: AbortSignal): Prom
 }
 
 /** Parte 2 bajo demanda: encola la redacción de un ticket analizado (normalmente es automática). */
+/** Parte 3: decisión humana sobre la sección de un departamento (o de la CEO). La API la valida y reanuda la rama. */
+export async function submitRfpDecision(
+  ticketId: string,
+  departmentId: string,
+  body: { decision: RfpDecision; approver: string; comments?: string },
+): Promise<void> {
+  const comments = body.comments?.trim();
+  if (body.decision !== "aprobar" && (!comments || comments.length < 10)) {
+    throw new Error("Explica en los comentarios qué hay que cambiar o por qué se rechaza.");
+  }
+  const response = await apiRequest(
+    `/rfp/tickets/${encodeURIComponent(ticketId)}/approvals/${encodeURIComponent(departmentId)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, comments: comments || null }),
+    },
+  );
+  if (response.status === 503) throw new Error(RFP_UNAVAILABLE_MESSAGE);
+  if (response.status === 409) throw new Error("Esta sección ya no está esperando aprobación. Actualiza el ticket.");
+  if (response.status === 422) {
+    const payload = await readJsonResponse<unknown>(response).catch(() => null);
+    const detail = isRecord(payload) && typeof payload.detail === "string" ? payload.detail : null;
+    throw new Error(detail ?? "La decisión no es válida.");
+  }
+  if (response.status !== 202) throw new Error(await buildApiErrorMessage(response));
+}
+
+export async function getRfpTrace(ticketId: string): Promise<RfpTraceEvent[]> {
+  const response = await apiRequest(`/rfp/tickets/${encodeURIComponent(ticketId)}/trace`);
+  if (!response.ok) throw new Error(await buildApiErrorMessage(response));
+  const payload = await readJsonResponse<unknown>(response);
+  if (!Array.isArray(payload)) throw new Error(INVALID_API_RESPONSE_MESSAGE);
+  return payload as RfpTraceEvent[];
+}
+
+/** Descarga el documento final (.md) con la sesión del usuario. */
+export async function downloadFinalDocument(ticketId: string): Promise<void> {
+  const response = await apiRequest(`/rfp/tickets/${encodeURIComponent(ticketId)}/final-document`);
+  if (!response.ok) throw new Error(await buildApiErrorMessage(response));
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  try {
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${ticketId}_propuesta.md`;
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function generateRfpProposal(ticketId: string): Promise<RfpTicketAccepted> {
   const response = await apiRequest(`/rfp/tickets/${encodeURIComponent(ticketId)}/proposal`, { method: "POST" });
   if (response.status === 503) throw new Error(RFP_UNAVAILABLE_MESSAGE);
@@ -88,6 +142,9 @@ export async function generateRfpProposal(ticketId: string): Promise<RfpTicketAc
 export function isTicketInProgress(ticket: Pick<RfpTicketSummary, "status" | "error" | "stage">): boolean {
   if (ticket.error) return false;
   if (ticket.status === "analizando" || ticket.status === "generando_borrador") return true;
+  if (ticket.status === "esperando_aprobación") {
+    return ticket.stage === "arbitraje" || ticket.stage === "regenerando_secciones";
+  }
   return ticket.status === "en_evaluación" && ticket.stage !== "listo_para_aprobacion";
 }
 
@@ -98,6 +155,14 @@ export const STATUS_LABELS: Record<string, string> = {
   generando_borrador: "Generando borrador",
   "en_evaluación": "En evaluación",
   needs_human_review: "Necesita revisión humana",
+  "esperando_aprobación": "Esperando aprobación",
+  terminado: "Terminado",
+};
+
+export const DECISION_LABELS: Record<string, string> = {
+  aprobar: "Aprobar",
+  solicitar_cambios: "Solicitar cambios",
+  rechazar: "Rechazar",
 };
 
 export const SECTION_STATUS_LABELS: Record<string, string> = {
@@ -122,6 +187,12 @@ export const STAGE_LABELS: Record<string, string> = {
   evaluando: "Evaluadores revisando las secciones",
   listo_para_aprobacion: "Propuesta evaluada: lista para aprobación (Parte 3)",
   revision_humana: "Alguna sección agotó las iteraciones: revisión humana",
+  esperando_aprobacion: "Esperando la aprobación de cada responsable",
+  arbitraje: "Arbitraje de un conflicto del BRIEFING",
+  regenerando_secciones: "Regenerando secciones con cambios solicitados",
+  aprobacion_ceo: "Esperando la aprobación de la CEO",
+  propuesta_rechazada: "Propuesta rechazada: no se genera documento final",
+  documento_final: "Documento final generado",
 };
 
 export const SERVICE_LABELS: Record<string, string> = {

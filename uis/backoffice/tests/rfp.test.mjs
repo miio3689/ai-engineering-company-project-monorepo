@@ -22,7 +22,7 @@ registerHooks({
   },
 });
 
-const { uploadRfp, validateRfpFile, listRfpTickets, isTicketInProgress, generateRfpProposal, RFP_UNAVAILABLE_MESSAGE, MAX_RFP_BYTES } =
+const { uploadRfp, validateRfpFile, listRfpTickets, isTicketInProgress, generateRfpProposal, submitRfpDecision, RFP_UNAVAILABLE_MESSAGE, MAX_RFP_BYTES } =
   await import("../services/rfp.ts");
 const { INVALID_API_RESPONSE_MESSAGE } = await import("../services/api-errors.ts");
 
@@ -114,4 +114,30 @@ test("Parte 2: generar la propuesta encola con POST y un 409 explica que no hay 
   status = 409;
   payload = { detail: "conflict" };
   await assert.rejects(generateRfpProposal("TCK-0123456789ab"), /no tiene un análisis pendiente/);
+});
+
+test("Parte 3: la decisión se envía a la rama del departamento y la API la valida", async () => {
+  await submitRfpDecision("TCK-0123456789ab", "operaciones", { decision: "aprobar", approver: "Felipe Guerrero" });
+  assert.equal(fetchCalls[0].url, "http://api.test/rfp/tickets/TCK-0123456789ab/approvals/operaciones");
+  assert.deepEqual(JSON.parse(fetchCalls[0].options.body), { decision: "aprobar", approver: "Felipe Guerrero", comments: null });
+  status = 422;
+  payload = { detail: "Esta aprobación corresponde a Felipe Guerrero, no a «Camila Ospina»." };
+  await assert.rejects(
+    submitRfpDecision("TCK-0123456789ab", "operaciones", { decision: "aprobar", approver: "Camila Ospina" }),
+    /corresponde a Felipe Guerrero/,
+  );
+});
+
+test("Parte 3: pedir cambios o rechazar exige comentarios antes de llamar a la API", async () => {
+  await assert.rejects(
+    submitRfpDecision("TCK-0123456789ab", "procurement", { decision: "rechazar", approver: "Lucía Fernández", comments: "no" }),
+    /comentarios/,
+  );
+  assert.equal(fetchCalls.length, 0);
+});
+
+test("Parte 3: esperar a los humanos no se muestra como trabajo en curso", () => {
+  assert.equal(isTicketInProgress({ status: "esperando_aprobación", error: null, stage: "esperando_aprobacion" }), false);
+  assert.equal(isTicketInProgress({ status: "esperando_aprobación", error: null, stage: "regenerando_secciones" }), true);
+  assert.equal(isTicketInProgress({ status: "terminado", error: null, stage: "documento_final" }), false);
 });

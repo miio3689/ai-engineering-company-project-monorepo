@@ -40,6 +40,7 @@ from langgraph.types import Send
 
 from data.pipelines.rfp_intake import evaluation, generation, store
 from data.pipelines.rfp_intake.departments import DEPARTMENTS
+from data.pipelines.rfp_intake.tracing import traced
 from data.pipelines.rfp_intake.models import (
     SECTION_DRAFTING,
     SECTION_EVALUATING,
@@ -80,6 +81,7 @@ class SectionState(TypedDict, total=False):
     compliance: dict[str, Any]
     evaluation: dict[str, Any]
     result: dict[str, Any]
+    max_iteration: int
 
 
 def generate(state: SectionState) -> dict[str, Any]:
@@ -150,7 +152,8 @@ def judge(state: SectionState) -> dict[str, Any]:
 
 
 def after_judge(state: SectionState) -> str:
-    if state["evaluation"]["overall_pass"] or state["iteration"] >= MAX_ITERATIONS:
+    # Part 3 revisions continue the numbering, so their limit is relative to where they start.
+    if state["evaluation"]["overall_pass"] or state["iteration"] >= state.get("max_iteration", MAX_ITERATIONS):
         return "finalize"
     return "generate"
 
@@ -178,12 +181,15 @@ def finalize(state: SectionState) -> dict[str, Any]:
 
 def build_section_graph():
     graph = StateGraph(SectionState)
-    graph.add_node("generate", generate)
-    graph.add_node("eval_readability", eval_readability)
-    graph.add_node("eval_relevance", eval_relevance)
-    graph.add_node("eval_compliance", eval_compliance)
-    graph.add_node("judge", judge)
-    graph.add_node("finalize", finalize)
+    def dept(prefix: str):
+        return lambda state: f"{prefix}:{state['department_id']}"
+
+    graph.add_node("generate", traced("generate", dept("generador"), 2)(generate))
+    graph.add_node("eval_readability", traced("eval_readability", dept("evaluador_legibilidad"), 2)(eval_readability))
+    graph.add_node("eval_relevance", traced("eval_relevance", dept("evaluador_pertinencia"), 2)(eval_relevance))
+    graph.add_node("eval_compliance", traced("eval_compliance", dept("evaluador_cumplimiento"), 2)(eval_compliance))
+    graph.add_node("judge", traced("judge", dept("juez_evaluacion"), 2)(judge))
+    graph.add_node("finalize", traced("finalize", dept("cierre_seccion"), 2)(finalize))
     graph.add_edge(START, "generate")
     for evaluator in ("eval_readability", "eval_relevance", "eval_compliance"):
         graph.add_edge("generate", evaluator)  # fan-out: the three run in parallel
@@ -279,12 +285,49 @@ def assemble(state: ProposalState) -> dict[str, Any]:
 
 def build_proposal_graph():
     graph = StateGraph(ProposalState)
-    graph.add_node("department_cycle", department_cycle)
-    graph.add_node("assemble", assemble)
+    graph.add_node(
+        "department_cycle",
+        traced("department_cycle", lambda s: f"ciclo_generador_evaluador:{s['workstream']['department_id']}", 2)(department_cycle),
+    )
+    graph.add_node("assemble", traced("assemble", "synthesizer_parte_2", 2)(assemble))
     graph.add_conditional_edges(START, assign, ["department_cycle"])
     graph.add_edge("department_cycle", "assemble")
     graph.add_edge("assemble", END)
     return graph.compile()
+
+
+def revise_section(ticket_id: str, department_id: str, section: Any, feedback: str) -> dict[str, Any]:
+    """Part 3 'solicitar_cambios': the same generator + parallel evaluators, from the current draft.
+
+    The human (or arbiter) comments become the generator feedback; the cycle
+    runs at most MAX_ITERATIONS more drafts and keeps the iteration numbering.
+    """
+    global _SECTION_GRAPH
+    if _SECTION_GRAPH is None:
+        _SECTION_GRAPH = build_section_graph()
+    payload = store.get_handoff(ticket_id).payload  # the Part 1 routing contract, never the PDF
+    workstream = next(w for w in payload.get("workstreams") or [] if w.get("department_id") == department_id)
+    metadata = payload.get("metadata") or {}
+    knowledge = generation.knowledge_context(department_id, metadata) if USE_KNOWLEDGE_BASE else []
+    start = section.iterations or 0
+    final = _SECTION_GRAPH.invoke(
+        {
+            "ticket_id": ticket_id,
+            "department_id": department_id,
+            "payload": payload,
+            "workstream": workstream,
+            "knowledge": knowledge,
+            "iteration": start,
+            "max_iteration": start + MAX_ITERATIONS,
+            "draft": section.draft_content,
+            "prices": section.price_items or [],
+            "feedback": feedback,
+        },
+        # The thread id only labels the trace: this cycle is not checkpointed itself,
+        # the Part 3 branch that called it is.
+        {"recursion_limit": 6 * MAX_ITERATIONS + 10, "configurable": {"thread_id": f"rfp-{ticket_id}:{department_id}:revision"}},
+    )
+    return final["result"]
 
 
 def run_proposal(ticket_id: str) -> str:
