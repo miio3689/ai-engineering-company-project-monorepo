@@ -527,3 +527,14 @@ def test_a_deadline_without_year_never_gets_an_invented_year():
     assert metadata["deadline"] == "antes del 18 de agosto"
     assert metadata["deadline_iso"] is None
     assert "fecha_limite.iso=2025-08-18" in metadata["dropped_unsupported"]
+
+
+def test_a_signature_menu_always_activates_training_even_if_the_model_omits_it():
+    """BRIEFING: brasaland-request-1 (co-branded signature menu item) activates the four departments."""
+    rfp = "Sunset Bay Resorts.\n\nDevelop a co-branded signature menu item exclusive to Sunset Bay Resorts."
+    plan = agents.plan_assignments({"departamentos": [{"department_id": "marketing", "parrafos": [1]}]},
+                                   agents.split_paragraphs(rfp), {"service_type": "concesion"})
+    assert [a["department_id"] for a in plan["assignments"]] == ["marketing", "operaciones", "procurement", "training"]
+    standard = agents.plan_assignments({"departamentos": []}, agents.split_paragraphs(INFORMAL_RFP),
+                                       {"service_type": "catering_recurrente"})
+    assert "training" not in [a["department_id"] for a in standard["assignments"]]
