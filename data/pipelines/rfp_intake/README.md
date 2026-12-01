@@ -1,4 +1,4 @@
-# RFP intake: recepción, enrutamiento y generación de respuestas (Hito 9, Partes 1 y 2)
+# RFP intake: recepción, enrutamiento, generación de respuestas y aprobación (Hito 9, Partes 1, 2 y 3)
 
 Flujo agéntico que recibe las RFPs que llegan a Marketing (Camila Ospina hace de "Ventas" en Brasaland), decide si de verdad son RFPs y reparte el análisis entre los departamentos del BRIEFING. Con el resultado, Marketing sabe qué le toca a cada departamento y a quién pedírselo sin leer el PDF.
 
@@ -245,3 +245,125 @@ docker compose up -d --build api worker uis
 python scripts/rfp_intake.py evaluations TCK-…            # iteraciones y EvaluationResult
 uv run pytest tests/pipelines/test_rfp_proposal.py
 ```
+
+---
+
+# Parte 3: aprobación humana y cierre del documento
+
+## Entrada: el handoff de la Parte 2
+
+La tarea `rfp_intake.generate_proposal` termina encolando `rfp_intake.start_approvals`. Esta toma `rfp_approval_handoff` de forma atómica (`pendiente` → `tomado`) y pone el ticket en `esperando_aprobación`. Entran tanto los tickets que llegan `en_evaluación` como los que llegan `needs_human_review`; las secciones provisionales también van a aprobación, marcadas como tales.
+
+## Grafos (`approval_graph.py`) y checkpointer
+
+El checkpointer es `SqliteSaver` sobre `data/rfp_runs/checkpoints.sqlite`, el mismo volumen `./data` para el API y el worker. Hay dos tipos de grafo, cada uno con su `thread_id`.
+
+**1. Una rama por departamento activo** (`thread_id = rfp-{ticket_id}:{department_id}`):
+
+```
+START ─(cambio forzado por arbitraje)→ apply_changes ─┐
+      └─────────────────────────────→ prepare_review ←┘
+prepare_review → await_approval (interrupt) → apply_decision ─aprobar/rechazar→ close → END
+                                                └solicitar_cambios (≤ 2 rondas)→ apply_changes
+```
+
+- `await_approval` llama a `interrupt()`: el estado se guarda en el checkpoint y solo esa rama se detiene.
+- Cada departamento tiene su propio hilo, así que una rama en pausa no bloquea a las demás. El test `test_approving_b_while_a_is_still_interrupted` lo comprueba.
+- **`resume_department` es el punto de entrada explícito del resume.** Valida la decisión y continúa con `Command(resume=…)` desde el `interrupt`, sin reiniciar: `prepare_review` se ejecuta una sola vez.
+- `apply_changes` reutiliza el generador y los evaluadores de la Parte 2 (`proposal_graph.revise_section`) con los comentarios como feedback, y vuelve a pausar la rama.
+
+**2. Un coordinador por ticket** (`thread_id = rfp-{ticket_id}`):
+
+```
+START → collect → detect_conflicts ─(rechazo)→ close_rejected
+                                   ├(trigger §7)→ arbitrate → END (cambios forzados a las ramas)
+                                   ├(aprobaciones pendientes)→ END
+                                   ├(más de 50.000 USD/año)→ ceo_gate → await_ceo (interrupt) → apply_ceo ─┐
+                                   └(todo aprobado)→ synthesize (ultimate document synthesizer) ←─aprobar─┘
+```
+
+Corre al abrir la Parte 3 y cada vez que una rama termina (tarea `rfp_intake.coordinate`).
+
+**Concurrencia:** las tareas de Celery toman un lock de Redis por hilo de LangGraph, así que dos workers nunca reanudan el mismo checkpoint a la vez. El documento final se inserta una sola vez: una segunda pasada del coordinador no vuelve a sintetizar.
+
+## Validación de la respuesta humana (`approval_rules.validate_decision`)
+
+La respuesta se valida antes de dejarla entrar al grafo, en el API (que responde 422) y otra vez en el punto de entrada del resume:
+
+- `decision` debe ser `aprobar`, `solicitar_cambios` o `rechazar`;
+- `approver` debe ser el responsable del BRIEFING para ese departamento (o Mariana Restrepo para `ceo`);
+- los comentarios son obligatorios para pedir cambios o rechazar;
+- `solicitar_cambios` solo se acepta mientras queden rondas. La CEO solo puede aprobar o rechazar.
+
+## Límites de iteración (en código)
+
+| Límite | Valor por defecto | Variable | Qué pasa al superarlo |
+| --- | --- | --- | --- |
+| Rondas de cambios por sección (humanas o forzadas por arbitraje) | 2 | `RFP_MAX_CHANGE_ROUNDS` | La sección solo puede aprobarse o rechazarse |
+| Rondas de arbitraje por ticket | 2 | `RFP_MAX_ARBITRATION_ROUNDS` | Camila escala y las secciones afectadas quedan rechazadas |
+| Iteraciones generador-evaluador por revisión | 3 | `RFP_MAX_ITERATIONS` (el de la Parte 2) | La sección queda `needs_human_review` |
+
+## Arbitraje (BRIEFING §7): triggers en estado estructurado y árbitro fijo
+
+| Trigger | Se detecta en | Árbitro | Regla aplicada en `arbitrate` |
+| --- | --- | --- | --- |
+| `setup-sla-breach` | Frases del borrador que prometen montaje o entrega por debajo de 10 días hábiles (mismo detector que la regla de cumplimiento de la Parte 2) | Felipe Guerrero; escala Camila | `request_changes` forzado en cada sección afectada, hasta ≥10 días hábiles |
+| `cost-vs-feasibility` | `price_items`: `costo_interno` de procurement ≥ `precio_cliente` de operaciones en la misma unidad (por cubierto, servicio, evento, mes o año) | Camila Ospina | `request_changes` forzado en operaciones: subir precio o reducir alcance |
+| `ceo-threshold` | `requires_ceo_approval` de los metadatos y la CEO sin aprobar | Mariana Restrepo | Bloquea el synthesizer hasta que la CEO apruebe; si rechaza, la propuesta se cierra sin documento |
+
+Cada arbitraje queda en `rfp_arbitration`, con el trigger, el árbitro, la resolución, los departamentos y la ronda. Cada cambio forzado queda también en `rfp_approval_decision` con `forced_by_trigger`. Ningún modelo vota: los agentes señalan el conflicto (en los datos que producen) y el código aplica la regla del árbitro.
+
+## Qué ve el aprobador (`approval_packet`)
+
+El aprobador ve lo mínimo para decidir sin releer el documento:
+
+- si el borrador es provisional y si pasó la evaluación de la Parte 2;
+- las reglas incumplidas y los aspectos sin cubrir;
+- los conflictos que afectan a su sección;
+- los precios al cliente en COP y USD;
+- las preguntas abiertas y las rondas de cambios que le quedan.
+
+En la UI, cada tarjeta de departamento tiene los botones de decisión del responsable. La CEO tiene su propio panel.
+
+## Rechazos
+
+- **Rechazo de un departamento, de la CEO o arbitraje escalado:** la propuesta se cierra sin documento final. El ticket se queda en `esperando_aprobación` con `stage = propuesta_rechazada`, porque no hay un estado del BRIEFING para "rechazada" y no se inventa uno.
+- **Pedir cambios** no reinicia nada: la misma rama vuelve al generador de la Parte 2 y se pausa de nuevo.
+
+## Documento final (`rfp_final_document`)
+
+Lo genera el ultimate document synthesizer, solo con las secciones aprobadas:
+
+- cabecera con cliente, servicio, referencia, fecha de emisión y validez de 30 días;
+- los tres pilares de marca;
+- una sección por departamento (sin las tablas de costos internos);
+- un resumen económico con los precios al cliente en COP y USD y el valor anual estimado;
+- condiciones: tasa, montaje de 10 días hábiles como mínimo y validez.
+
+Se guarda en PostgreSQL (`ticket_id`, `sections` con aprobador y fecha, `total_estimated_value`, `content`, `generated_at`) y en `data/rfp_runs/final/`. El ticket pasa a `terminado` y el documento se descarga en `GET /rfp/tickets/{id}/final-document`.
+
+## Trazabilidad (`tracing.py`)
+
+Cada ejecución de nodo de las tres partes queda en `rfp_trace_event`: parte, `thread_id`, nodo, agente, input, output, timestamp y error. En la Parte 3 también queda en el estado del grafo (clave `trace`).
+
+Para consultarla:
+
+- `GET /rfp/tickets/{id}/trace`;
+- el panel "Traza completa del flujo" de la UI;
+- `scripts/rfp_intake.py trace <ticket>`.
+
+## Ruta E2E reproducible
+
+| Ruta | Qué ejecuta |
+| --- | --- |
+| `tests/pipelines/test_rfp_e2e.py` | Partes 1 → 2 → 3 con un fixture de RFP, el modelo simulado, SQLite y el `SqliteSaver` real. Las aprobaciones simuladas entran por los resumes programáticos (incluida una petición de cambios y la CEO). Comprueba la secuencia exacta de estados y la traza |
+| `scripts/rfp_e2e.py <pdf> [--request-changes <departamento>]` | Lo mismo contra el stack real (Supabase y el modelo de 4Geeks), dentro del contenedor del API |
+| `tests/pipelines/test_rfp_approval.py` | Interrupt y resume, aprobar B con A interrumpido, validación, límites, arbitraje (los tres triggers y la escalada), la puerta de la CEO, el documento final y el API |
+
+Secuencia de estados del ticket de punta a punta: `analizando` → `analisis_completo` → `generando_borrador` → `en_evaluación` (o `needs_human_review`) → `esperando_aprobación` → `terminado`.
+
+## Preguntas de diseño (Parte 3)
+
+- **Si un departamento rechaza su sección:** ver *Rechazos*.
+- **Información mínima para decidir:** ver *Qué ve el aprobador*.
+- **Triggers en estado estructurado:** los tres se leen de datos, no de texto libre. Las frases de montaje usan el mismo detector determinista que la regla de cumplimiento; costo contra precio usa los `price_items` tipados por tipo y unidad; la CEO usa `requires_ceo_approval` de los metadatos. El nodo `arbitrate` decide con la regla del árbitro.
