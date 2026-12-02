@@ -17,6 +17,7 @@
 | Trace por corrida | `services/agent/tracing.py` |
 | Ejecución | `services/agent/runner.py` |
 | Endpoint `POST /agent/query` | `services/api/routes/agent.py` |
+| Chat en vivo por WebSocket (`/agent/chat/ws`): tokens en streaming, abort y reconexión | `services/agent/chat/`, `stream_agent_turn` en `runner.py` (ver `docs/realtime/websocket-chat.md`) |
 | Consultar una corrida | `scripts/agent_trace.py` |
 | Grabar los traces de los evals | `scripts/record_agent_traces.py` |
 | Evals (contra traces grabados) | `tests/pipelines/test_agent_evals.py` |

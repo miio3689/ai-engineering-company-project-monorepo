@@ -2,14 +2,14 @@ import KnowledgeAssistant from "@/components/knowledge-assistant";
 
 export default function KnowledgePage() {
   return (
-    <main className="mx-auto my-6 grid w-[92%] max-w-3xl min-w-0 gap-6 text-gray-800 sm:my-10">
-      <header className="rounded-2xl border border-orange-200 bg-orange-50 p-5 sm:p-8">
-        <p className="text-sm font-semibold text-orange-800">Brasaland · Operaciones</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-3xl">Base de conocimiento</h1>
-        <p className="mt-2 text-gray-700">
-          Pregunta sobre Brasa Points, alérgenos del menú, control de desperdicio o pedidos a
-          proveedores. La respuesta se redacta solo con los manuales oficiales, lista para
-          compartirla con clientes y equipo.
+    <main className="mx-auto my-4 grid w-[92%] max-w-3xl min-w-0 gap-3 text-gray-800">
+      {/* Compact header: the chat below takes the rest of the screen, so its input never falls off-screen. */}
+      <header className="rounded-2xl border border-orange-200 bg-orange-50 px-4 py-3 sm:px-5">
+        <p className="text-xs font-semibold text-orange-800">Brasaland · Operaciones</p>
+        <h1 className="text-xl font-bold sm:text-2xl">Base de conocimiento</h1>
+        <p className="hidden text-sm text-gray-700 sm:block">
+          Chat en vivo con el asistente de encargados: manuales oficiales, incidencias e inventario. Si se
+          desvía, escríbele una corrección y lo interrumpes al momento.
         </p>
       </header>
       <KnowledgeAssistant />

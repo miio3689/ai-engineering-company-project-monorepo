@@ -20,7 +20,8 @@ import json
 import logging
 import os
 import re
-from typing import Any
+import threading
+from typing import Any, Callable
 
 from data.pipelines.prompt_safety import SYSTEM_CANARY, wrap_documents, wrap_question
 from data.process import rag as knowledge
@@ -170,14 +171,68 @@ def build_messages(question: str, context: list[dict[str, Any]]) -> list[dict[st
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
+class GenerationCancelled(RuntimeError):
+    """The live chat aborted this generation: the model stream was closed mid-answer."""
+
+
+def _live_chat_run() -> tuple[Callable[[dict[str, Any]], None] | None, threading.Event | None]:
+    """Token writer and cancel flag when this call runs inside a live chat turn of the agent.
+
+    The WebSocket chat runs the agent graph with ``cancel_event`` (and the nodes whose
+    tokens are shown, ``stream_tokens_from``) in its LangGraph config. Anywhere else
+    (``/knowledge/query``, ``/agent/query``, scripts) there is no such config and the
+    call is the usual single request.
+    """
+    try:
+        from langgraph.config import get_config, get_stream_writer
+
+        config = get_config()
+    except Exception:  # not inside a LangGraph run
+        return None, None
+    configurable = config.get("configurable") or {}
+    cancel = configurable.get("cancel_event")
+    if cancel is None:
+        return None, None
+    node = (config.get("metadata") or {}).get("langgraph_node")
+    writer = get_stream_writer() if node in configurable.get("stream_tokens_from", ()) else None
+    return writer, cancel
+
+
 def _chat(messages: list[dict[str, str]]) -> str:
-    """One call to the generation (chat) model of the 4Geeks gateway."""
-    response = knowledge.llm_client().chat.completions.create(
-        model=knowledge.llm_settings().generation_model,
-        messages=messages,
-        temperature=0,  # factual answers: no creativity
-    )
-    return response.choices[0].message.content or ""
+    """One call to the generation (chat) model of the 4Geeks gateway.
+
+    Inside a live chat turn the call is streamed: every delta goes to the LangGraph
+    ``custom`` stream (only for the nodes that write the answer) and the cancel flag
+    is checked between deltas. Cancelling closes the HTTP stream, so the model stops
+    generating; the result is the same text a single request would return.
+    """
+    writer, cancel = _live_chat_run()
+    create = knowledge.llm_client().chat.completions.create
+    model = knowledge.llm_settings().generation_model
+    if cancel is None:
+        response = create(model=model, messages=messages, temperature=0)  # factual answers: no creativity
+        return response.choices[0].message.content or ""
+
+    if cancel.is_set():
+        raise GenerationCancelled("Generación interrumpida antes de llamar al modelo.")
+    stream = create(model=model, messages=messages, temperature=0, stream=True)
+    parts: list[str] = []
+    try:
+        if writer:
+            writer({"kind": "model_call"})
+        for chunk in stream:
+            if cancel.is_set():
+                raise GenerationCancelled("Generación interrumpida por el usuario.")
+            delta = chunk.choices[0].delta.content if chunk.choices else None
+            if delta:
+                parts.append(delta)
+                if writer:
+                    writer({"kind": "token", "delta": delta})
+        if writer:
+            writer({"kind": "model_call_end"})
+    finally:
+        stream.close()  # aborted or not, the connection to the model is released here
+    return "".join(parts)
 
 
 def generate_answer(question: str, context: list[dict[str, Any]]) -> str:
