@@ -689,3 +689,27 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
   - Evento real 16 s después de subir `brasaland-request-2.pdf`.
   - Replay con `Last-Event-ID`.
   - Pendiente: la comprobación manual en el navegador.
+
+## Sistemas en Tiempo Real, Parte 2: chat por WebSocket con el Manager support agent
+
+- WebSocket `/agent/chat/ws?session_id=chat_…` en el router del agente que ya existía (`services/api/routes/agent.py`). Usa el mismo JWT del backoffice: primer frame `auth` (o `?token=`). Sin token válido, cierre 4401 antes de cualquier evento; la sesión debe existir y ser del usuario (4403, 4404, 4409).
+- `ChatSession` con los campos del BRIEFING (`session_id`, `agent_id = manager_support`, `user_id`, `location_id`, `status` active/interrupted/closed, `created_at`) y su historial `chat_message`, en `services/agent/chat/store.py`. Sesiones REST en `/agent/chat/sessions`.
+- Eventos con nombre: `session_snapshot`, `user_message`, `token_chunk` (`sequence`), `interrupt_requested`, `generation_interrupted`, `generation_completed`, `generation_failed` y `error`.
+- Streaming real: modo `custom` de LangGraph. `rag._chat` llama al modelo con `stream=True` solo dentro de un turno del chat y solo emite tokens de `generate_answer` / `casual_reply`.
+  - Del JSON del modelo se muestra solo `respuesta`.
+  - `check_output` se aplica antes de cada token (retiene emails y teléfonos hasta redactarlos y corta si la respuesta se bloquearía).
+  - La lógica, las herramientas, la memoria y los guardrails del agente no cambian.
+- Abort: compuerta en el servidor (nada se publica tras `generation_interrupted`) y `cancel_event`, que cierra el stream HTTP del modelo y detiene el grafo (trace `interrupted`). El parcial queda `interrupted` y `new_input` abre un turno nuevo con otro `message_id`. No se usa `interrupt()` de LangGraph.
+- Pub/sub en memoria por sesión (`chat.<session_id>`, `services/agent/chat/hub.py`): la generación es de la sesión, varios sockets reciben lo mismo de una sola llamada al agente. Escrituras en la base de datos fuera del bucle de eventos.
+- Reconexión: backoff de 1 s a 30 s con jitter y el mismo `session_id`. `session_snapshot` (historial + parcial + `sequence`) antes de cualquier token nuevo; el cliente no aplica tokens repetidos ni anteriores al snapshot.
+- UI: el asistente de `/knowledge` pasa a ser el chat en vivo (selector de local, indicador En vivo / Reconectando, "Interrumpir y enviar", "Detener" y mensaje "⏹ Interrumpido").
+- Diseño, contrato, verificación y preguntas de diseño: `docs/realtime/websocket-chat.md`.
+- Tests:
+  - 15 en `tests/realtime/test_chat_websocket.py`.
+  - 6 de UI en `uis/backoffice/tests/agent-chat.test.mjs` (`npm run test:chat`).
+- Verificado en vivo (Docker + modelo de 4Geeks):
+  - 4401 sin JWT y 403 con `?token` inválido.
+  - Primer token a los 3,4 s.
+  - Interrupción: `generation_interrupted` 0,15 s después, 0 tokens de la respuesta original tras él, trace `interrupted` en `generate_answer` y respuesta nueva sobre Miami Doral.
+  - Reconexión con el historial completo.
+  - Pendiente: la comprobación manual en el navegador.
