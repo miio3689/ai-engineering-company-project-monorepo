@@ -1,0 +1,61 @@
+# Proxy HTTPS de producción (docker-compose.prod.yml). Es la única entrada pública del VPS:
+# UFW solo admite 22, 80 y 443, y la API y las interfaces escuchan en 127.0.0.1.
+#
+# BRASALAND_DOMAIN es el dominio base, p. ej. 209-38-249-211.sslip.io (sslip.io resuelve
+# cualquier subdominio a la IP que lleva en el nombre). Caddy pide y renueva solo los
+# certificados de Let's Encrypt y redirige HTTP -> HTTPS.
+#
+#   https://{dominio}             -> website (Vite)          uis:5174
+#   https://backoffice.{dominio}  -> backoffice (Next.js)    uis:3000
+#   https://api.{dominio}         -> API, SSE y WebSocket    api:8000
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+		-X-Powered-By
+	}
+}
+
+# Caddy ya oculta Authorization y Cookie en los logs; además se borra ?token= de la URL
+# (el SSE puede autenticarse por query) para que ningún JWT acabe en disco.
+(access_log) {
+	log {
+		output file /var/log/caddy/{args[0]}.access.log
+		format filter {
+			request>uri query {
+				delete token
+			}
+		}
+	}
+}
+
+{$BRASALAND_DOMAIN} {
+	import security_headers
+	import access_log website
+	reverse_proxy uis:5174
+}
+
+backoffice.{$BRASALAND_DOMAIN} {
+	import security_headers
+	import access_log backoffice
+	reverse_proxy uis:3000
+}
+
+api.{$BRASALAND_DOMAIN} {
+	import security_headers
+	import access_log api
+
+	# La documentación interactiva describe todos los endpoints: no se publica (A05).
+	@docs path /docs /docs/* /redoc /openapi.json
+	respond @docs 404
+
+	# flush_interval -1: SSE y tokens del chat salen al momento, sin búfer del proxy.
+	reverse_proxy api:8000 {
+		flush_interval -1
+	}
+}

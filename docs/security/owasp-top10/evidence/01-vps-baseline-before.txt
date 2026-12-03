@@ -1,0 +1,49 @@
+# Línea base del VPS ANTES del hardening
+# Fecha: 2026-12-03 · VPS DigitalOcean 209.38.249.211 · sesión como root (entró con contraseña)
+# Comando: bloque de diagnóstico de solo lectura (equivale a infra/hardening/00-audit.sh)
+
+== SO ==
+Ubuntu 22.04.5 LTS
+== USUARIO ==
+root
+== USUARIOS CON SHELL ==
+root
+== SSH ==
+port 22
+permitrootlogin yes
+pubkeyauthentication yes
+passwordauthentication yes
+== FIREWALL ==
+Status: inactive
+== PUERTOS ABIERTOS ==
+State        Recv-Q       Send-Q               Local Address:Port                Peer Address:Port       Process
+LISTEN       0            128                        0.0.0.0:22                       0.0.0.0:*           users:(("sshd",pid=594696,fd=3))
+LISTEN       0            511                      127.0.0.1:18789                    0.0.0.0:*           users:(("MainThread",pid=507545,fd=53))
+LISTEN       0            128                      127.0.0.1:33967                    0.0.0.0:*           users:(("code-661626d0e7",pid=4009944,fd=10))
+LISTEN       0            4096                       0.0.0.0:8000                     0.0.0.0:*           users:(("docker-proxy",pid=1668681,fd=8))
+LISTEN       0            4096                 127.0.0.53%lo:53                       0.0.0.0:*           users:(("systemd-resolve",pid=595051,fd=14))
+LISTEN       0            4096                       0.0.0.0:3001                     0.0.0.0:*           users:(("docker-proxy",pid=1668808,fd=8))
+LISTEN       0            4096                       0.0.0.0:3000                     0.0.0.0:*           users:(("docker-proxy",pid=1668829,fd=8))
+LISTEN       0            128                      127.0.0.1:44637                    0.0.0.0:*           users:(("code-7debcd0e2a",pid=3494,fd=11))
+LISTEN       0            128                           [::]:22                          [::]:*           users:(("sshd",pid=594696,fd=4))
+LISTEN       0            511                          [::1]:18789                       [::]:*           users:(("MainThread",pid=507545,fd=54))
+LISTEN       0            4096                          [::]:8000                        [::]:*           users:(("docker-proxy",pid=1668686,fd=8))
+LISTEN       0            4096                          [::]:3001                        [::]:*           users:(("docker-proxy",pid=1668813,fd=8))
+LISTEN       0            4096                          [::]:3000                        [::]:*           users:(("docker-proxy",pid=1668834,fd=8))
+== DOCKER ==
+NAMES                                           PORTS
+ai-engineering-company-project-monorepo-uis-1   0.0.0.0:3001->3000/tcp, [::]:3001->3000/tcp, 0.0.0.0:3000->5174/tcp, [::]:3000->5174/tcp
+ai-engineering-company-project-monorepo-api-1   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+== CARPETAS ==
+drwx--x--x  4 root root 4096 Nov  7 12:26  /opt/containerd
+drwxr-xr-x  4 root root 4096 Sep 17 08:52  /opt/digitalocean
+drwxr-xr-x 20 root root 4096 Nov 12 07:25  /root/ai-engineering-company-project-monorepo
+drwx------  3 root root 4096 Sep 17 08:51  /root/snap
+
+# Hallazgos
+# - Solo existe root; se trabaja y se despliega como root (A05 / hardening).
+# - SSH: root puede entrar y se aceptan contraseñas -> fuerza bruta contra root (A07).
+# - UFW inactivo: ningún filtrado en el host.
+# - 3000, 3001 y 8000 publicados en 0.0.0.0 y [::] por docker-proxy, en HTTP sin TLS (A02).
+# - Código, datos TinyDB (services/api/auth.json) y .env conviven en /root/... sin separación.
+# - 18789 y los puertos de VS Code Server escuchan solo en loopback: no expuestos.

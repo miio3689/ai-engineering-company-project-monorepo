@@ -713,3 +713,16 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
   - Interrupción: `generation_interrupted` 0,15 s después, 0 tokens de la respuesta original tras él, trace `interrupted` en `generate_answer` y respuesta nueva sobre Miami Doral.
   - Reconexión con el historial completo.
   - Pendiente: la comprobación manual en el navegador.
+
+## Auditoría OWASP Top 10, fase 1: hardening del VPS (en curso)
+
+- Rama `feature/owasp-top10-audit`. Evidencias en `docs/security/owasp-top10/evidence/`.
+- Hecho y verificado en el VPS 209.38.249.211 (2026-12-03), con `infra/hardening/00-03`:
+  - Usuario de operación `brasaland` con sudo, fuera del grupo `docker`; SSH solo por clave ed25519.
+  - `PermitRootLogin no`, `PasswordAuthentication no`, `AllowUsers brasaland` (root y contraseñas rechazados desde Internet).
+  - UFW activo: deny por defecto; solo 22 (limit), 80 y 443.
+- Preparado, pendiente de ejecutar en el VPS (`04-app-layout.sh`):
+  - Todos los puertos de Compose publicados en `127.0.0.1` (Docker se salta UFW).
+  - Proxy Caddy con HTTPS (Let's Encrypt, `*.sslip.io`), cabeceras de seguridad, `/docs` cerrado y `?token=` fuera de los logs.
+  - Separación código `/srv/brasaland/app` · secretos `/etc/brasaland/brasaland.env` (600) · logs `/var/log/brasaland`.
+- Pendiente: informe OWASP Top 10 (backend, frontend y sistema agéntico) y corrección de vulnerabilidades críticas del código.

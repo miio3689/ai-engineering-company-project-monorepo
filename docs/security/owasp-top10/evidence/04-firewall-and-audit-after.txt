@@ -1,0 +1,68 @@
+# Paso 3 del hardening: firewall UFW + diagnóstico del "después" (fase 1: host)
+# Fecha: 2026-12-03 · VPS 209.38.249.211
+# Comandos (como brasaland): sudo bash ~/hardening/03-firewall.sh && sudo bash ~/hardening/00-audit.sh
+
+== FIREWALL ==
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), deny (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     LIMIT IN    Anywhere                   # SSH (operacion, con limite de intentos)
+80/tcp                     ALLOW IN    Anywhere                   # HTTP -> redirige a HTTPS
+443/tcp                    ALLOW IN    Anywhere                   # HTTPS: API, dashboard SSE/WebSocket y webs
+22/tcp (v6)                LIMIT IN    Anywhere (v6)              # SSH (operacion, con limite de intentos)
+80/tcp (v6)                ALLOW IN    Anywhere (v6)              # HTTP -> redirige a HTTPS
+443/tcp (v6)               ALLOW IN    Anywhere (v6)              # HTTPS: API, dashboard SSE/WebSocket y webs
+
+== USUARIOS CON SHELL ==
+root
+brasaland
+
+== GRUPO sudo ==
+brasaland
+
+== GRUPO docker ==
+(vacío)
+
+== PUERTOS EN ESCUCHA ==
+State    Recv-Q   Send-Q     Local Address:Port      Peer Address:Port  Process
+LISTEN   0        128              0.0.0.0:22             0.0.0.0:*      users:(("sshd",pid=594696,fd=3))
+LISTEN   0        511            127.0.0.1:18789          0.0.0.0:*      users:(("MainThread",pid=507545,fd=53))
+LISTEN   0        128            127.0.0.1:33967          0.0.0.0:*      users:(("code-661626d0e7",pid=4009944,fd=10))
+LISTEN   0        4096             0.0.0.0:8000           0.0.0.0:*      users:(("docker-proxy",pid=1668681,fd=8))
+LISTEN   0        4096       127.0.0.53%lo:53             0.0.0.0:*      users:(("systemd-resolve",pid=595051,fd=14))
+LISTEN   0        4096             0.0.0.0:3001           0.0.0.0:*      users:(("docker-proxy",pid=1668808,fd=8))
+LISTEN   0        4096             0.0.0.0:3000           0.0.0.0:*      users:(("docker-proxy",pid=1668829,fd=8))
+LISTEN   0        128            127.0.0.1:44637          0.0.0.0:*      users:(("code-7debcd0e2a",pid=3494,fd=11))
+LISTEN   0        128                 [::]:22                [::]:*      users:(("sshd",pid=594696,fd=4))
+LISTEN   0        511                [::1]:18789             [::]:*      users:(("MainThread",pid=507545,fd=54))
+LISTEN   0        4096                [::]:8000              [::]:*      users:(("docker-proxy",pid=1668686,fd=8))
+LISTEN   0        4096                [::]:3001              [::]:*      users:(("docker-proxy",pid=1668813,fd=8))
+LISTEN   0        4096                [::]:3000              [::]:*      users:(("docker-proxy",pid=1668834,fd=8))
+
+== DOCKER ==
+NAMES                                           PORTS
+ai-engineering-company-project-monorepo-uis-1   0.0.0.0:3001->3000/tcp, [::]:3001->3000/tcp, 0.0.0.0:3000->5174/tcp, [::]:3000->5174/tcp
+ai-engineering-company-project-monorepo-api-1   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+
+== CARPETAS Y PERMISOS ==
+drwxr-xr-x 20 root root 4096 Nov 12 07:25 /root/ai-engineering-company-project-monorepo
+drwxr-x--- 5 brasaland brasaland 4096 Dec  3 11:00 /home/brasaland
+drwx------ 2 brasaland brasaland 4096 Dec  3 10:58 /home/brasaland/.ssh
+
+== ARCHIVOS SENSIBLES (solo permisos, nunca contenido) ==
+-rw------- 1 root root 761 Nov 12 21:54 /root/ai-engineering-company-project-monorepo/.env
+-rw-r--r-- 1 root root 1631 Nov 19 05:26 /root/ai-engineering-company-project-monorepo/services/api/auth.json
+-rw------- 1 brasaland brasaland 95 Dec  3 10:58 /home/brasaland/.ssh/authorized_keys
+-rw-r--r-- 1 root root 255 Dec  3 11:04 /etc/ssh/sshd_config.d/00-brasaland-hardening.conf
+
+# Lectura
+# - Host: deny por defecto; solo 22 (limit), 80 y 443 admitidos por UFW.
+# - PENDIENTE (fase 2): 3000, 3001 y 8000 siguen en 0.0.0.0 porque Docker publica con sus propias
+#   reglas de iptables y se salta UFW. Se corrige publicando en 127.0.0.1 y entrando solo por el proxy HTTPS.
+# - PENDIENTE (fase 2): services/api/auth.json (hashes y datos de usuarios) es legible por cualquier
+#   usuario del sistema (644) y convive con el código; el .env también vive dentro del árbol del código.
+# - El sistema avisa de 31 actualizaciones y "System restart required" (A06).

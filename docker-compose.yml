@@ -7,13 +7,16 @@ x-services-build: &services-build
     data: ./data
 
 services:
+  # Every port is published on 127.0.0.1 only (OWASP A05): Docker writes its own iptables
+  # rules and skips UFW, so a "0.0.0.0" publish would reach the internet even behind the
+  # firewall. In production the only public entry is the HTTPS proxy (docker-compose.prod.yml).
   # Broker and result backend of Celery (ticket DEV-55). noeviction: Redis never
   # drops queued messages to free memory; appendonly keeps them across restarts.
   redis:
     image: redis:7.4-alpine
     command: ["redis-server", "--maxmemory-policy", "noeviction", "--appendonly", "yes"]
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -29,7 +32,7 @@ services:
   qdrant:
     image: qdrant/qdrant:v1.20.2
     ports:
-      - "6333:6333"
+      - "127.0.0.1:6333:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
@@ -51,7 +54,7 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
     ports:
-      - "8180:8080"
+      - "127.0.0.1:8180:8080"
     volumes:
       - ./mcps/brasaland_mcp/keycloak:/opt/keycloak/data/import:ro
     networks:
@@ -75,7 +78,7 @@ services:
     depends_on:
       - keycloak
     ports:
-      - "8765:8765"
+      - "127.0.0.1:8765:8765"
     volumes:
       - ./mcps:/app/mcps
       - ./data/mcp_runs:/app/data/mcp_runs
@@ -85,7 +88,7 @@ services:
   api:
     build: *services-build
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - path: ${API_ENV_FILE:-./.env}
         required: false
@@ -131,8 +134,8 @@ services:
       api:
         condition: service_healthy
     ports:
-      - "${BACKOFFICE_PORT:-3001}:3000"
-      - "${WEBSITE_PORT:-3000}:5174"
+      - "127.0.0.1:${BACKOFFICE_PORT:-3001}:3000"
+      - "127.0.0.1:${WEBSITE_PORT:-3000}:5174"
     env_file:
       - path: ${UIS_ENV_FILE:-./.env}
         required: false
@@ -222,7 +225,7 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "5555:5555"
+      - "127.0.0.1:5555:5555"
     networks:
       - brasaland
 

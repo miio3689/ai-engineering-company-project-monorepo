@@ -1,0 +1,28 @@
+# Paso 1 del hardening: usuario de operación sin root
+# Fecha: 2026-12-03 · VPS 209.38.249.211
+# Comando (como root): bash /root/hardening/01-create-admin-user.sh /root/hardening/id_ed25519.pub
+
+root@bc-vps-396:~# bash /root/hardening/01-create-admin-user.sh /root/hardening/id_ed25519.pub
+Adding user `brasaland' ...
+Adding new group `brasaland' (1000) ...
+Adding new user `brasaland' (1000) with group `brasaland' ...
+Creating home directory `/home/brasaland' ...
+Copying files from `/etc/skel' ...
+Elige la contraseña de sudo para brasaland (no se ve al escribir):
+New password:
+Retype new password:
+passwd: password updated successfully
+
+Listo. Usuario: brasaland · grupos: brasaland sudo
+drwx------ 2 brasaland brasaland 4096 Dec  3 10:58 /home/brasaland/.ssh
+-rw------- 1 brasaland brasaland 95 Dec  3 10:58 /home/brasaland/.ssh/authorized_keys
+
+# Comprobación: el usuario nuevo entra por SSH y eleva privilegios solo con sudo (pide su contraseña)
+brasaland@bc-vps-396:~$ sudo whoami
+[sudo] password for brasaland:
+root
+
+# Resultado
+# - Usuario de operación "brasaland" (uid 1000), grupos: brasaland, sudo. NO pertenece al grupo docker
+#   (equivaldría a root sin contraseña); Docker se usa con "sudo docker", que queda en /var/log/auth.log.
+# - ~/.ssh 700 y authorized_keys 600, propiedad del propio usuario: solo él puede leer o cambiar sus claves.
