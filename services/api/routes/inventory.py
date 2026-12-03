@@ -9,7 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlmodel import Session, select
 
-from ..auth_security import get_current_user
+from ..auth_security import get_current_user, require_manager
 from ..cache import InProcessTTLCache
 from ..inventory.database import get_db
 from ..inventory.models import Ingredient, IngredientEntry, IngredientExit
@@ -206,7 +206,7 @@ def list_products(
 def create_product(
     product: IngredientCreate,
     session: Session = Depends(get_db),
-    _current_user: UserResponse = Depends(get_current_user),
+    _current_user: UserResponse = Depends(require_manager),
 ) -> IngredientRead:
     ingredient = Ingredient(**product.model_dump())
     session.add(ingredient)
@@ -297,7 +297,7 @@ def _reference_unit_cost(session: Session, ingredient_id: int) -> float | None:
 def create_inbound_order(
     order: EntryCreate,
     session: Session = Depends(get_db),
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_manager),
 ) -> InboundOrderRead:
     try:
         ingredient = _require_ingredient(session, order.ingredient_id)
@@ -339,7 +339,7 @@ def create_inbound_order(
 def create_outbound_order(
     order: ExitCreate,
     session: Session = Depends(get_db),
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_manager),
 ) -> OutboundOrderRead:
     try:
         ingredient = session.exec(
