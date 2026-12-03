@@ -31,7 +31,7 @@ class ReportingEndpointTests(unittest.TestCase):
             id=7001,
             email="reporting-tests@example.com",
             is_active=True,
-            role="user",
+            role="manager",  # a manual pipeline run needs manager (OWASP A01)
             created_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
         )
         main.app.dependency_overrides[get_current_user] = lambda: self.user

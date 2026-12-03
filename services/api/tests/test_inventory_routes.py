@@ -13,6 +13,7 @@ from sqlmodel import Session, SQLModel, create_engine, select
 from sqlalchemy.pool import StaticPool
 
 from services.api import services_auth
+from services.api.models import UserRole, UserUpdate
 from services.api.app import main
 from services.api.routes.inventory import (
     INVENTORY_CACHE_TTL_SECONDS,
@@ -82,6 +83,8 @@ class InventoryRoutesTests(unittest.TestCase):
         )
         self.assertEqual(registration.status_code, 201, registration.text)
         self.user_id = registration.json()["id"]
+        # Products and stock movements need the manager role (OWASP A01); public sign-up gives "user".
+        services_auth.actualizar_usuario(self.user_id, UserUpdate(role=UserRole.manager))
         login = self.client.post(
             "/auth/login",
             data={
