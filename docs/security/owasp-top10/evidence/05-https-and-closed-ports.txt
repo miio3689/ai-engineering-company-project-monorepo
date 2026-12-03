@@ -1,0 +1,80 @@
+# Fase 2 del hardening: separación de carpetas, puertos internos cerrados y HTTPS
+# Fecha: 2026-12-03 · VPS 209.38.249.211 · commit 5733db8 (feature/owasp-top10-audit)
+# Comando en el VPS (como brasaland): sudo bash ~/hardening/04-app-layout.sh
+
+## Separación de código, secretos, datos y logs (salida del script)
+== 1. Código en /srv/brasaland/app (propietario brasaland) ==
+5733db8 (HEAD -> feature/owasp-top10-audit, origin/feature/owasp-top10-audit) Hardening del servidor (infra/)
+== 2. Configuración sensible en /etc/brasaland/brasaland.env ==   (carpeta 700, archivo 600 root:root; solo se listan nombres)
+== 3. Datos TinyDB: solo root ==
+-rw------- 1 root root 1631 Dec  3 11:39 /srv/brasaland/app/services/api/auth.json        (ANTES: -rw-r--r-- 644)
+-rw------- 1 root root    0 Dec  3 11:39 /srv/brasaland/app/services/api/incidents.json
+-rw------- 1 root root    0 Dec  3 11:39 /srv/brasaland/app/services/api/suppliers.json
+== 4. Logs en /var/log/brasaland ==
+drwxr-x--- 3 root brasaland 4096 Dec  3 11:39 /var/log/brasaland
+drwxr-x--- 2 root brasaland 4096 Dec  3 11:39 /var/log/brasaland/caddy
+== 6. Validar el proxy HTTPS antes de tocar nada ==
+Valid configuration
+
+## Publicaciones de Docker DESPUÉS (sudo brasaland-compose ps)
+brasaland-api-1      127.0.0.1:8000->8000/tcp                                   (ANTES: 0.0.0.0:8000 y [::]:8000)
+brasaland-uis-1      127.0.0.1:3001->3000/tcp, 127.0.0.1:3000->5174/tcp         (ANTES: 0.0.0.0:3000/3001 y [::])
+brasaland-redis-1    127.0.0.1:6379->6379/tcp
+brasaland-qdrant-1   127.0.0.1:6333->6333/tcp, 6334/tcp
+brasaland-caddy-1    0.0.0.0:80->80/tcp, 0.0.0.0:443->443/tcp                   (única entrada pública)
+
+## Pruebas desde Internet (PC del operador, Git Bash + curl), 2026-12-03
+
+### Puertos internos: ya no responden desde fuera (000 = conexión imposible)
+$ for p in 3000 3001 8000 6379 6333 8180 8765 5555; do curl -s -o /dev/null -m 6 -w "%{http_code}" http://209.38.249.211:$p/; done
+3000 -> 000
+3001 -> 000
+8000 -> 000
+6379 -> 000
+6333 -> 000
+8180 -> 000
+8765 -> 000
+5555 -> 000
+# ANTES: 3000, 3001 y 8000 respondían 200 desde Internet (infra/DEPLOY.md, "Despliegue verificado").
+
+### Servicios por HTTPS
+$ curl -s -o /dev/null -w "%{http_code}" <url>
+200  https://209-38-249-211.sslip.io/
+200  https://backoffice.209-38-249-211.sslip.io/
+404  https://api.209-38-249-211.sslip.io/docs           (ANTES: 200 en http://209.38.249.211:8000/docs)
+404  https://api.209-38-249-211.sslip.io/openapi.json
+
+### HTTP redirige a HTTPS
+$ curl -s -o /dev/null -w "%{http_code} -> %{redirect_url}" http://api.209-38-249-211.sslip.io/
+308 -> https://api.209-38-249-211.sslip.io/
+
+### Certificado válido (Let's Encrypt, renovación automática por Caddy)
+$ openssl s_client -connect api.209-38-249-211.sslip.io:443 | openssl x509 -noout -issuer -subject -dates
+issuer=C=US, O=Let's Encrypt, CN=YE1
+subject=CN=api.209-38-249-211.sslip.io
+notBefore=Dec  3 10:46:58 2026 GMT
+notAfter=Mar  3 10:46:57 2027 GMT
+
+### Cabeceras de seguridad
+$ curl -sI https://backoffice.209-38-249-211.sslip.io/
+Referrer-Policy: strict-origin-when-cross-origin
+Strict-Transport-Security: max-age=31536000
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+(sin cabeceras Server ni X-Powered-By)
+
+### CORS: solo los orígenes propios en HTTPS
+$ curl -X OPTIONS https://api.209-38-249-211.sslip.io/auth/login -H "Origin: https://backoffice.209-38-249-211.sslip.io" -H "Access-Control-Request-Method: POST"
+HTTP/1.1 200 OK
+Access-Control-Allow-Origin: https://backoffice.209-38-249-211.sslip.io
+$ curl -X OPTIONS https://api.209-38-249-211.sslip.io/auth/login -H "Origin: https://evil.example" -H "Access-Control-Request-Method: POST"
+HTTP/1.1 400 Bad Request          (sin Access-Control-Allow-Origin)
+
+### La API funciona a través del proxy
+$ curl -X POST https://api.209-38-249-211.sslip.io/auth/login -d "username=nadie@example.com&password=incorrecta"
+{"detail":"Credenciales inválidas."}  [401]
+
+# Resultado
+# - Superficie pública: 22 (SSH por clave), 80 (solo redirección) y 443 (HTTPS). Coincide con la línea base de red del BRIEFING.
+# - Credenciales y JWT viajan cifrados (A02). Redis, Qdrant, Keycloak, MCP y Flower nunca son alcanzables desde Internet (A05).
+# - La copia antigua sigue en /root/ai-engineering-company-project-monorepo (parada, no borrada).

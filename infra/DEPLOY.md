@@ -8,6 +8,37 @@ ambos archivos, en este orden:
 docker compose -f docker-compose.yml -f docker-compose.prod.yml ...
 ```
 
+> **Actualización 2026-12-03 (auditoría OWASP Top 10):** el VPS ya no sigue el
+> despliegue HTTP por IP de esta guía. Ahora funciona endurecido y detrás de
+> HTTPS:
+>
+> - **Acceso:** usuario `brasaland`, SSH solo por clave, sin root y con UFW
+>   abriendo solo 22, 80 y 443.
+> - **Carpetas:** código en `/srv/brasaland/app`, secretos en
+>   `/etc/brasaland/brasaland.env` y logs en `/var/log/brasaland`.
+> - **Proxy:** Caddy con Let's Encrypt es la única entrada pública. La API y
+>   las interfaces solo escuchan en `127.0.0.1`.
+>
+> Scripts y orden de ejecución: [`infra/hardening/`](hardening/). Informe y
+> evidencias: [`docs/security/owasp-top10/`](../docs/security/owasp-top10/README.md).
+>
+> URLs: `https://209-38-249-211.sslip.io` (website),
+> `https://backoffice.209-38-249-211.sslip.io` y
+> `https://api.209-38-249-211.sslip.io`.
+>
+> Operación diaria, siempre con el atajo que instala `04-app-layout.sh`:
+>
+> ```sh
+> cd /srv/brasaland/app && git pull --ff-only          # como brasaland, sin sudo
+> sudo brasaland-compose up -d --build api uis caddy
+> sudo brasaland-compose ps
+> sudo brasaland-compose logs -f api
+> # Roles (OWASP A01): las cuentas de /register son de solo lectura.
+> sudo brasaland-compose exec api python -m services.api.promote_admin <email>
+> ```
+>
+> Las secciones siguientes se conservan como historial del despliegue inicial.
+
 ## Requisitos
 
 - VPS DigitalOcean con Ubuntu 22.04 y una IP pública estática.
