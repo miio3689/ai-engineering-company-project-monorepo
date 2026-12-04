@@ -205,8 +205,8 @@ def list_products(
 )
 def create_product(
     product: IngredientCreate,
-    session: Session = Depends(get_db),
     _current_user: UserResponse = Depends(require_manager),
+    session: Session = Depends(get_db),
 ) -> IngredientRead:
     ingredient = Ingredient(**product.model_dump())
     session.add(ingredient)
@@ -296,8 +296,8 @@ def _reference_unit_cost(session: Session, ingredient_id: int) -> float | None:
 )
 def create_inbound_order(
     order: EntryCreate,
-    session: Session = Depends(get_db),
     current_user: UserResponse = Depends(require_manager),
+    session: Session = Depends(get_db),
 ) -> InboundOrderRead:
     try:
         ingredient = _require_ingredient(session, order.ingredient_id)
@@ -338,8 +338,8 @@ def create_inbound_order(
 )
 def create_outbound_order(
     order: ExitCreate,
-    session: Session = Depends(get_db),
     current_user: UserResponse = Depends(require_manager),
+    session: Session = Depends(get_db),
 ) -> OutboundOrderRead:
     try:
         ingredient = session.exec(
