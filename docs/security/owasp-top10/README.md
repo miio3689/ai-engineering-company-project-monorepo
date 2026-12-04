@@ -15,7 +15,7 @@ Esta carpeta es la entrega de la auditoría:
 | Archivo | Contenido |
 | --- | --- |
 | `README.md` | Este informe: alcance, línea base, hardening, matriz OWASP y correcciones |
-| `evidence/01…07-*.txt` | Salidas reales de comandos y tests, antes y después |
+| `evidence/01…08-*.txt` | Salidas reales de comandos y tests, antes y después |
 | `repro_access_control.py` | Reproducción del ataque A01 + A07; se ejecuta igual antes y después de la corrección |
 | `../../../infra/hardening/` | Scripts de hardening del servidor (00 auditoría, 01 usuario, 02 SSH, 03 firewall, 04 carpetas y HTTPS) |
 | `../../../infra/caddy/Caddyfile` | Proxy HTTPS: única entrada pública |
@@ -307,7 +307,7 @@ Los casos de prueba están en `tests/pipelines/test_guardrails.py`. Riesgo resid
 | C1 | A05 / A02 | API, webs, Redis, Qdrant, Keycloak, MCP y Flower publicados en `0.0.0.0` (Docker se salta UFW); todo por HTTP; `/docs` público | Puertos en `127.0.0.1` (`docker-compose.yml`); Caddy con HTTPS, HSTS, cabeceras y `/docs` cerrado (`docker-compose.prod.yml`, `infra/caddy/Caddyfile`) | `curl http://209.38.249.211:{3000,3001,8000,6379,…}` daba 200 y ahora no conecta; certificado Let's Encrypt; `308` a HTTPS → [`05`](evidence/05-https-and-closed-ports.txt) |
 | C2 | A07 / A05 | SSH de root con contraseña; sin firewall; sin usuario de operación | `infra/hardening/01-03` | `ssh root@…` → `Permission denied (publickey)`; `sshd -T` antes y después → [`03`](evidence/03-ssh-hardening.txt), [`04`](evidence/04-firewall-and-audit-after.txt) |
 | C3 | A01 / A04 | Cualquier cuenta autoregistrada borraba proveedores, cambiaba tarifas, listaba usuarios y aprobaba como CEO | `require_roles` + política user/manager/admin (`services/api/auth_security.py:79`) en suppliers, users, inventory, rfp y reporting | `repro_access_control.py` antes y después → [`07`](evidence/07-a01-a07-before-after.txt); `uv run pytest tests/security -v` |
-| C4 | A07 | Login sin límite de intentos | `services/api/login_throttle.py`, usado en `routes/auth.py:78` | Mismo script: el 6.º intento da 429 → [`07`](evidence/07-a01-a07-before-after.txt); 4 tests en `tests/security/` |
+| C4 | A07 | Login sin límite de intentos | `services/api/login_throttle.py`, usado en `routes/auth.py:78` | Mismo script: el 6.º intento da 429 → [`07`](evidence/07-a01-a07-before-after.txt); en el VPS desde Internet: `401×6` pasa a `401×5, 429` con `Retry-After: 900` → [`08`](evidence/08-vps-login-lock.txt); 4 tests en `tests/security/` |
 | C5 | A02 / A05 | `auth.json` (hashes de usuarios) con permisos 644 y mezclado con código y `.env` | `04-app-layout.sh`: datos 600 root, secretos en `/etc/brasaland` (700/600), logs aparte | `ls -l` antes (644) y después (600) → [`06`](evidence/06-vps-audit-final.txt) |
 
 ### Impacto de la corrección A01 en el uso diario

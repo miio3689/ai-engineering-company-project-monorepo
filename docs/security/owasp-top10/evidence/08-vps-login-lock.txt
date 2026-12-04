@@ -1,0 +1,20 @@
+# A07 en producción: bloqueo del login tras 5 fallos, comprobado desde Internet contra el VPS
+# Fecha: 2026-12-04 · API desplegada: commit f05e48c (feature/owasp-top10-audit) en /srv/brasaland/app
+# Se usa un correo inexistente (.invalid): no se crea ninguna cuenta ni se toca ningún dato.
+
+## ANTES del despliegue (VPS en 5733db8, sin la corrección)
+$ for i in 1..6: curl -X POST https://api.209-38-249-211.sslip.io/auth/login -d "username=owasp-lock-probe@example.invalid&password=wrong-$i"
+401 401 401 401 401 401
+7.º intento -> HTTP/1.1 401 Unauthorized          (intentos ilimitados)
+
+## DESPUÉS del despliegue (VPS en f05e48c)
+$ for i in 1..6: curl -X POST https://api.209-38-249-211.sslip.io/auth/login -d "username=owasp-lock-probe2@example.invalid&password=wrong-$i"
+401 401 401 401 401 429
+7.º intento -> HTTP/1.1 429 Too Many Requests
+               Retry-After: 900
+
+## Sin regresiones
+GET https://api.209-38-249-211.sslip.io/users (sin token)  -> 401
+GET https://backoffice.209-38-249-211.sslip.io/            -> 200
+Cuenta de trabajo promovida a admin con:
+  sudo brasaland-compose exec api python -m services.api.promote_admin <correo>

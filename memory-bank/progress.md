@@ -730,7 +730,7 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
   - **A07:** bloqueo del login durante 15 minutos tras 5 fallos (`services/api/login_throttle.py`, 429 con `Retry-After`).
   - Evidencia antes y después: `docs/security/owasp-top10/repro_access_control.py`.
   - Tests: 10 en `tests/security/test_owasp_access_control.py`. Suite de CI: 453 passed. Se ajustaron los tests que usaban cuentas sin rol para hacer escrituras.
+- Desplegado en el VPS (2026-12-04, commit f05e48c): el bloqueo del login se comprobó desde Internet (`401×5`, después `429` con `Retry-After: 900`, evidencia 08) y la cuenta de trabajo se promovió a admin.
 - Pendiente:
-  - Desplegar en el VPS el commit con las correcciones A01/A07 y dar el rol `admin` o `manager` a las cuentas de trabajo (`promote_admin`).
   - Riesgos no críticos de la sección 6 del informe (actualizaciones del SO, builds de producción, JWT en `localStorage`, Keycloak `start-dev`, análisis de CVE y alertas).
 - Fuera de alcance (preexistente): `services/api/tests/test_inventory_models.py::test_create_all_registers_three_tables_without_stock_column` falla solo cuando se ejecuta después de otros tests de `services/api/tests` (también sin estos cambios).
