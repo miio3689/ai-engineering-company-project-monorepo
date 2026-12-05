@@ -2,12 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { ReactNode } from "react";
+
+import { useLanguage } from "@/components/language-provider";
 
 interface PageLoadErrorProps {
-  title: string;
-  message: string;
+  title: ReactNode;
+  message: ReactNode;
   exitHref: string;
-  exitLabel: string;
+  exitLabel: ReactNode;
 }
 
 export default function PageLoadError({
@@ -17,6 +20,7 @@ export default function PageLoadError({
   exitLabel,
 }: PageLoadErrorProps) {
   const router = useRouter();
+  const { t } = useLanguage();
 
   return (
     <main className="page-shell">
@@ -25,7 +29,7 @@ export default function PageLoadError({
         <p>{message}</p>
         <div className="flex flex-wrap justify-center gap-3">
           <button type="button" className="primary-button" onClick={() => router.refresh()}>
-            Reintentar
+            {t.shell.pageLoadError.retry}
           </button>
           <Link className="candidate-link" href={exitHref}>
             {exitLabel}

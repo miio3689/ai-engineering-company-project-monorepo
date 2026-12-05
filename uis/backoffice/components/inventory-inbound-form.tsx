@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useInventoryProducts } from "@/hooks/use-inventory-products";
+import { useLanguage } from "@/components/language-provider";
 import { useFlowAbandonment } from "@/hooks/use-flow-abandonment";
 import { useSubmissionLock } from "@/hooks/use-submission-lock";
 import {
@@ -41,11 +42,12 @@ const SUPPLIER_SUGGESTIONS = [
 
 const fieldClass = "min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700";
 
-const quantityFormatter = new Intl.NumberFormat("es-ES", {
-  maximumFractionDigits: 3,
-});
-
 export default function InventoryInboundForm() {
+  const { t, localize, locale } = useLanguage();
+  const m = t.inventory.inboundForm;
+  const quantityFormatter = new Intl.NumberFormat(locale("es-ES"), {
+    maximumFractionDigits: 3,
+  });
   const abandonment = useFlowAbandonment("inbound_order");
   const searchParams = useSearchParams();
   const { ingredients, loading, error: ingredientsError, retry } = useInventoryProducts();
@@ -152,17 +154,13 @@ export default function InventoryInboundForm() {
         const order = await createInboundOrder(input);
         abandonment.completed();
         trackInboundCreated(ingredient, input, order);
-        const unit = ingredient.unit === "kg"
-          ? "kg"
-          : ingredient.unit === "litro"
-            ? input.quantity === 1 ? "litro" : "litros"
-            : input.quantity === 1 ? "unidad" : "unidades";
+        const unit = t.inventory.unitWord(ingredient.unit, input.quantity);
         setValues(INITIAL_VALUES);
         setFieldErrors({});
         setSuccess(
-          `Entrada registrada: ${quantityFormatter.format(input.quantity)} ${unit} de ${ingredient.name} (Local ${input.location_id}, proveedor ${input.supplier_name}).`
+          m.success(quantityFormatter.format(input.quantity), unit, ingredient.name, input.location_id, input.supplier_name)
           + (order.type === "inbound" && order.price_variance
-            ? ` Atención: el costo unitario varía un ${quantityFormatter.format(order.price_variance.variance_pct)} % respecto al histórico de este producto y proveedor (referencia: ${quantityFormatter.format(order.price_variance.baseline_unit_cost)}).`
+            ? m.priceWarning(quantityFormatter.format(order.price_variance.variance_pct), quantityFormatter.format(order.price_variance.baseline_unit_cost))
             : ""),
         );
       } catch (caught) {
@@ -190,7 +188,7 @@ export default function InventoryInboundForm() {
       aria-labelledby="inventory-inbound-title"
     >
       <h2 id="inventory-inbound-title" className="mb-5 text-xl font-bold">
-        Datos de la entrada
+        {m.title}
       </h2>
 
       <form ref={formRef} noValidate onSubmit={submit}>
@@ -199,10 +197,10 @@ export default function InventoryInboundForm() {
           className="grid gap-5 disabled:opacity-70 sm:grid-cols-2"
           aria-busy={isSubmitting}
         >
-          <legend className="sr-only">Formulario de orden de entrada</legend>
+          <legend className="sr-only">{m.legend}</legend>
 
           <div className="grid gap-2 font-semibold">
-            <label htmlFor="ingredientId">Ingrediente *</label>
+            <label htmlFor="ingredientId">{t.inventory.form.ingredient}</label>
             <select
               id="ingredientId"
               name="ingredientId"
@@ -214,7 +212,7 @@ export default function InventoryInboundForm() {
               aria-invalid={Boolean(fieldErrors.ingredientId)}
               aria-describedby={fieldDescription("ingredientId")}
             >
-              <option value="">Selecciona un ingrediente</option>
+              <option value="">{t.inventory.form.selectIngredient}</option>
               {ingredients.map((ingredient) => (
                 <option key={ingredient.id} value={ingredient.id}>
                   {ingredient.name} ({ingredient.sku})
@@ -223,35 +221,35 @@ export default function InventoryInboundForm() {
             </select>
             {fieldErrors.ingredientId && (
               <span id="ingredientId-error" className="font-normal text-red-800">
-                {fieldErrors.ingredientId}
+                {localize(fieldErrors.ingredientId)}
               </span>
             )}
             {loading && (
               <span role="status" className="font-normal text-gray-700">
-                Cargando ingredientes...
+                {t.inventory.form.loadingIngredients}
               </span>
             )}
             {ingredientsError && (
               <span role="alert" className="grid gap-2 font-normal text-red-800">
-                <span>{ingredientsError}</span>
+                <span>{localize(ingredientsError)}</span>
                 <button
                   type="button"
                   onClick={retry}
                   className="min-h-11 w-fit rounded border border-red-800 px-3 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  Reintentar
+                  {t.inventory.retry}
                 </button>
               </span>
             )}
             {!loading && !ingredientsError && ingredients.length === 0 && (
               <span role="status" className="font-normal text-gray-700">
-                No hay ingredientes registrados.
+                {t.inventory.form.noIngredients}
               </span>
             )}
           </div>
 
           <label className="grid gap-2 font-semibold" htmlFor="quantity">
-            Cantidad *
+            {t.inventory.form.quantity}
             <input
               id="quantity"
               name="quantity"
@@ -275,13 +273,13 @@ export default function InventoryInboundForm() {
             )}
             {fieldErrors.quantity && (
               <span id="quantity-error" className="font-normal text-red-800">
-                {fieldErrors.quantity}
+                {localize(fieldErrors.quantity)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="supplierName">
-            Proveedor *
+            {m.supplier}
             <input
               id="supplierName"
               name="supplierName"
@@ -301,13 +299,13 @@ export default function InventoryInboundForm() {
             </datalist>
             {fieldErrors.supplierName && (
               <span id="supplierName-error" className="font-normal text-red-800">
-                {fieldErrors.supplierName}
+                {localize(fieldErrors.supplierName)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="unitCost">
-            Costo unitario{selectedIngredient ? ` (${selectedIngredient.country === "CO" ? "COP" : "USD"})` : ""} *
+            {m.unitCost}{selectedIngredient ? ` (${selectedIngredient.country === "CO" ? "COP" : "USD"})` : ""} *
             <input
               id="unitCost"
               name="unitCost"
@@ -323,13 +321,13 @@ export default function InventoryInboundForm() {
             />
             {fieldErrors.unitCost && (
               <span id="unitCost-error" className="font-normal text-red-800">
-                {fieldErrors.unitCost}
+                {localize(fieldErrors.unitCost)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="locationId">
-            Local *
+            {t.inventory.form.location}
             <select
               id="locationId"
               name="locationId"
@@ -340,14 +338,14 @@ export default function InventoryInboundForm() {
               aria-invalid={Boolean(fieldErrors.locationId)}
               aria-describedby={fieldDescription("locationId")}
             >
-              <option value="">Selecciona un local</option>
+              <option value="">{t.inventory.form.selectLocation}</option>
               {LOCATION_IDS.map((id) => (
-                <option key={id} value={id}>Local {id}</option>
+                <option key={id} value={id}>{t.inventory.locationLabel(id)}</option>
               ))}
             </select>
             {fieldErrors.locationId && (
               <span id="locationId-error" className="font-normal text-red-800">
-                {fieldErrors.locationId}
+                {localize(fieldErrors.locationId)}
               </span>
             )}
           </label>
@@ -358,11 +356,11 @@ export default function InventoryInboundForm() {
               disabled={isSubmitting || loading || Boolean(ingredientsError) || ingredients.length === 0}
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-orange-700 px-5 font-semibold text-white hover:bg-orange-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Registrando entrada…" : "Registrar entrada"}
+              {isSubmitting ? m.submitting : t.inventory.registerInbound}
             </button>
             {isSubmitting && (
               <span role="status" className="text-sm text-gray-700">
-                Enviando los datos...
+                {t.inventory.form.sending}
               </span>
             )}
           </div>
@@ -370,17 +368,17 @@ export default function InventoryInboundForm() {
 
         {error && (
           <p role="alert" className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">
-            {error}
+            {localize(error)}
           </p>
         )}
         {success && (
           <p role="status" className="mt-5 grid gap-2 rounded-lg border border-green-300 bg-green-50 p-4 text-green-950">
-            <span>{success}</span>
+            <span>{localize(success)}</span>
             <Link
               href="/inventory/products"
               className="w-fit font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Ver inventario
+              {m.viewInventory}
             </Link>
           </p>
         )}

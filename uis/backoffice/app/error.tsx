@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { reportFrontendError } from "@/lib/telemetry-errors";
 
 interface ErrorPageProps {
@@ -11,30 +12,31 @@ interface ErrorPageProps {
 }
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
+  const { t } = useLanguage();
   useEffect(() => {
     reportFrontendError(error, true);
   }, [error]);
 
   return (
     <main className="mx-auto my-10 grid w-[92%] max-w-2xl gap-4 rounded-2xl border border-red-300 bg-red-50 p-6 text-gray-900">
-      <h1 className="text-2xl font-bold">No se pudo cargar esta página</h1>
-      <p>Ocurrió un problema inesperado. Inténtalo de nuevo o vuelve al inicio.</p>
+      <h1 className="text-2xl font-bold">{t.shell.errorPage.title}</h1>
+      <p>{t.shell.errorPage.body}</p>
       <div className="flex flex-wrap gap-3">
         <button
           type="button"
           onClick={reset}
           className="min-h-11 rounded-lg bg-orange-700 px-4 font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Reintentar
+          {t.shell.errorPage.retry}
         </button>
         <Link
           href="/"
           className="inline-flex min-h-11 items-center rounded-lg border border-gray-500 px-4 font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Ir a la página principal
+          {t.shell.errorPage.home}
         </Link>
       </div>
-      <p>Si el problema continúa, contacta con soporte.</p>
+      <p>{t.shell.errorPage.support}</p>
     </main>
   );
 }

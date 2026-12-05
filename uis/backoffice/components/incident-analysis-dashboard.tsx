@@ -3,17 +3,25 @@
 import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { useIncidentAnalysis } from "@/hooks/use-incident-analysis";
 
-const AnalysisResults = dynamic(() => import("@/components/incident-analysis-results"), {
-  loading: () => (
+function AnalysisResultsLoading() {
+  const { t } = useLanguage();
+  return (
     <div className="incident-results min-h-[32rem]" role="status" aria-busy="true">
-      <span className="sr-only">Preparando resultados del análisis…</span>
+      <span className="sr-only">{t.incidents.analysis.preparingResults}</span>
     </div>
-  ),
+  );
+}
+
+const AnalysisResults = dynamic(() => import("@/components/incident-analysis-results"), {
+  loading: AnalysisResultsLoading,
 });
 
 export default function IncidentAnalysisDashboard() {
+  const { t, localize } = useLanguage();
+  const m = t.incidents.analysis;
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -39,17 +47,17 @@ export default function IncidentAnalysisDashboard() {
     <div className="incident-analysis-page">
       <header className="incident-page-header">
         <div>
-          <p className="incident-eyebrow">Brasaland · Operaciones</p>
-          <h1>Analizador de incidencias</h1>
-          <p>Valida y resume los reportes operativos de las 14 sedes.</p>
+          <p className="incident-eyebrow">{m.eyebrow}</p>
+          <h1>{m.title}</h1>
+          <p>{m.intro}</p>
         </div>
         <span className="incident-header-mark" aria-hidden="true">B</span>
       </header>
 
       <section className="incident-upload-card" aria-labelledby="incident-upload-title">
         <div>
-          <h2 id="incident-upload-title">Sube el archivo de incidencias</h2>
-          <p>Selecciona el CSV exportado para ver las métricas operativas.</p>
+          <h2 id="incident-upload-title">{m.uploadTitle}</h2>
+          <p>{m.uploadIntro}</p>
         </div>
         <button
           type="button"
@@ -66,12 +74,12 @@ export default function IncidentAnalysisDashboard() {
             handleFile(event.dataTransfer.files[0]);
           }}
           disabled={isAnalyzing}
-          aria-label="Seleccionar o arrastrar un fichero CSV"
+          aria-label={m.dropzoneAria}
         >
           <span className="incident-upload-icon" aria-hidden="true">↑</span>
-          <strong>{isDragging ? "Suelta el archivo aquí" : "Arrastra el CSV aquí o selecciónalo"}</strong>
-          <span>Formato esperado: .csv · UTF-8</span>
-          {fileName && <span className="incident-file-name">Archivo: {fileName}</span>}
+          <strong>{isDragging ? m.dropHere : m.dragOrSelect}</strong>
+          <span>{m.expectedFormat}</span>
+          {fileName && <span className="incident-file-name">{m.file(fileName)}</span>}
         </button>
         <input
           ref={inputRef}
@@ -82,23 +90,23 @@ export default function IncidentAnalysisDashboard() {
             handleFile(event.target.files?.[0]);
             event.currentTarget.value = "";
           }}
-          aria-label="Seleccionar fichero CSV"
+          aria-label={m.fileInputAria}
         />
         {isAnalyzing && (
           <p className="incident-loading" role="status">
             <span className="incident-spinner" aria-hidden="true" />
-            Analizando incidencias…
+            {m.analyzing}
           </p>
         )}
         {error && (
           <div className="incident-error" role="alert">
-            <p>{error}</p>
+            <p>{localize(error)}</p>
             <button
               type="button"
               onClick={() => analysis ? void download() : inputRef.current?.click()}
               disabled={isAnalyzing || isDownloading}
             >
-              {analysis ? "Reintentar descarga" : "Seleccionar otro archivo"}
+              {analysis ? m.retryDownload : m.selectAnother}
             </button>
           </div>
         )}
@@ -108,8 +116,8 @@ export default function IncidentAnalysisDashboard() {
         <>
           <div className="incident-results-heading">
             <div>
-              <p className="incident-eyebrow">Informe generado</p>
-              <h2>Resumen del análisis</h2>
+              <p className="incident-eyebrow">{m.reportGenerated}</p>
+              <h2>{m.summaryTitle}</h2>
             </div>
             <button
               type="button"
@@ -117,7 +125,7 @@ export default function IncidentAnalysisDashboard() {
               onClick={() => void download()}
               disabled={isDownloading}
             >
-              {isDownloading ? "Preparando CSV…" : "↓  Descargar resultados CSV"}
+              {isDownloading ? m.preparingCsv : m.downloadCsv}
             </button>
           </div>
           <AnalysisResults analysis={analysis} />

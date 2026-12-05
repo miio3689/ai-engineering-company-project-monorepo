@@ -1,23 +1,7 @@
 "use client";
 
+import { useLanguage } from "@/components/language-provider";
 import type { IncidentAnalysisResponse } from "@/types/incident-analysis";
-
-const SATISFACTION_LABELS: Record<string, string> = {
-  "1": "Muy insatisfecho",
-  "2": "Insatisfecho",
-  "3": "Neutral",
-  "4": "Satisfecho",
-  "5": "Muy satisfecho",
-};
-
-const ERROR_LABELS: Record<string, string> = {
-  missing_or_invalid_location_id: "Ubicación ausente o no válida",
-  missing_or_invalid_category: "Categoría ausente o no válida",
-  empty_or_short_description: "Descripción vacía o demasiado corta",
-  missing_reporter_id: "Falta el identificador del informante",
-  closed_without_satisfaction_score: "Incidencia cerrada sin puntuación de satisfacción",
-  satisfaction_score_out_of_range: "Puntuación de satisfacción fuera del rango 1–5",
-};
 
 interface BreakdownTableProps {
   title: string;
@@ -45,37 +29,38 @@ function BreakdownTable({ title, rows }: BreakdownTableProps) {
 }
 
 export default function AnalysisResults({ analysis }: { analysis: IncidentAnalysisResponse }) {
+  const { t } = useLanguage();
+  const m = t.incidents.analysis;
   const invalidRecords = analysis.invalid_records ?? 0;
   const satisfactionAverage = analysis.satisfaction?.average ?? null;
 
   return (
     <div className="incident-results" aria-live="polite">
-      <section className="incident-metrics" aria-label="Resumen del análisis">
+      <section className="incident-metrics" aria-label={m.summaryTitle}>
         <article className="incident-card incident-metric">
-          <span>Total de incidencias</span>
+          <span>{m.totalIncidents}</span>
           <strong>{analysis.total_records ?? 0}</strong>
         </article>
         <article className="incident-card incident-metric incident-metric-good">
-          <span>Registros válidos</span>
+          <span>{m.validRecords}</span>
           <strong>{analysis.valid_records ?? 0}</strong>
         </article>
         <article className="incident-card incident-metric incident-metric-warning">
-          <span>Registros inválidos</span>
+          <span>{m.invalidRecords}</span>
           <strong>{invalidRecords}</strong>
         </article>
       </section>
 
       {invalidRecords > 0 && (
-        <section className="incident-card incident-invalid" aria-label="Registros inválidos">
-          <h2>Incidencias que requieren revisión</h2>
+        <section className="incident-card incident-invalid" aria-label={m.invalidRecords}>
+          <h2>{m.needsReview}</h2>
           <p>
-            Se encontraron <strong>{invalidRecords}</strong> registros inválidos. El
-            desglose de reglas activadas es:
+            {m.invalidFoundBefore}<strong>{invalidRecords}</strong>{m.invalidFoundAfter}
           </p>
           <ul>
             {Object.entries(analysis.invalid_by_rule ?? {}).map(([rule, count]) => (
               <li key={rule}>
-                <span>{ERROR_LABELS[rule] ?? rule.replaceAll("_", " ")}</span>
+                <span>{m.rules[rule] ?? rule.replaceAll("_", " ")}</span>
                 <strong>{count}</strong>
               </li>
             ))}
@@ -84,15 +69,15 @@ export default function AnalysisResults({ analysis }: { analysis: IncidentAnalys
       )}
 
       <div className="incident-breakdown-grid">
-        <BreakdownTable title="Incidencias por categoría" rows={analysis.category_counts ?? {}} />
-        <BreakdownTable title="Incidencias por estado" rows={analysis.status_counts ?? {}} />
+        <BreakdownTable title={m.byCategory} rows={analysis.category_counts ?? {}} />
+        <BreakdownTable title={m.byStatus} rows={analysis.status_counts ?? {}} />
       </div>
 
       <section className="incident-card incident-satisfaction">
         <div className="incident-section-heading">
           <div>
-            <h2>Índice de satisfacción</h2>
-            <p>{analysis.satisfaction?.scored_cases ?? 0} respuestas de casos cerrados</p>
+            <h2>{m.satisfactionTitle}</h2>
+            <p>{m.closedResponses(analysis.satisfaction?.scored_cases ?? 0)}</p>
           </div>
           <strong className="incident-average">
             {satisfactionAverage === null
@@ -104,7 +89,7 @@ export default function AnalysisResults({ analysis }: { analysis: IncidentAnalys
           {Object.entries(analysis.satisfaction?.counts ?? {}).map(([score, count]) => (
             <li key={score}>
               <span className="incident-score">{score}</span>
-              <span>{SATISFACTION_LABELS[score] ?? `Puntuación ${score}`}</span>
+              <span>{m.satisfaction[score] ?? m.score(score)}</span>
               <strong>{count}</strong>
             </li>
           ))}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { trackDirectStockEditRejected } from "@/lib/inventory-telemetry";
 import { attemptDirectStockEdit, InventoryServiceError } from "@/services/inventory";
 import { LOCATION_IDS, type Ingredient } from "@/types/inventory";
@@ -23,6 +24,8 @@ export default function StockAdjustmentAttempt({
   ingredient,
   defaultLocationId,
 }: StockAdjustmentAttemptProps) {
+  const { t, localize } = useLanguage();
+  const m = t.inventory.adjustment;
   const [open, setOpen] = useState(false);
   const [locationId, setLocationId] = useState(
     defaultLocationId === null ? "" : String(defaultLocationId),
@@ -77,13 +80,13 @@ export default function StockAdjustmentAttempt({
         onClick={() => setOpen((current) => !current)}
         className="min-h-11 w-fit rounded border border-gray-400 px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
       >
-        {open ? "Cerrar ajuste" : "Ajustar stock"}
+        {open ? m.close : m.open}
       </button>
 
       {open && (
         <form id={panelId} noValidate onSubmit={submit} className="grid gap-3 rounded-lg border border-gray-300 bg-gray-50 p-3">
           <label className="grid gap-1 text-sm font-semibold" htmlFor={`${panelId}-location`}>
-            Local
+            {t.inventory.location}
             <select
               id={`${panelId}-location`}
               value={locationId}
@@ -91,14 +94,14 @@ export default function StockAdjustmentAttempt({
               className={fieldClass}
               disabled={busy}
             >
-              <option value="">Selecciona un local</option>
+              <option value="">{m.selectLocation}</option>
               {LOCATION_IDS.map((id) => (
-                <option key={id} value={id}>Local {id}</option>
+                <option key={id} value={id}>{t.inventory.locationLabel(id)}</option>
               ))}
             </select>
           </label>
           <label className="grid gap-1 text-sm font-semibold" htmlFor={`${panelId}-quantity`}>
-            Nuevo stock ({ingredient.unit})
+            {m.newStock(ingredient.unit)}
             <input
               id={`${panelId}-quantity`}
               type="number"
@@ -115,19 +118,19 @@ export default function StockAdjustmentAttempt({
             disabled={busy}
             className="min-h-11 w-fit rounded-lg bg-orange-700 px-4 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
           >
-            {busy ? "Enviando…" : "Intentar ajuste"}
+            {busy ? m.sending : m.submit}
           </button>
 
-          {error && <p role="alert" className="text-sm text-red-900">{error}</p>}
+          {error && <p role="alert" className="text-sm text-red-900">{localize(error)}</p>}
           {rejection && (
             <div role="alert" className="grid gap-1 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-950">
-              <p>{rejection}</p>
+              <p>{localize(rejection)}</p>
               <p className="flex flex-wrap gap-x-4 gap-y-1">
                 <Link href={`/inventory/orders/inbound?ingredient_id=${ingredient.id}`} className={linkClass}>
-                  Registrar entrada
+                  {t.inventory.registerInbound}
                 </Link>
                 <Link href={`/inventory/orders/outbound?ingredient_id=${ingredient.id}`} className={linkClass}>
-                  Registrar salida
+                  {t.inventory.registerOutbound}
                 </Link>
               </p>
             </div>

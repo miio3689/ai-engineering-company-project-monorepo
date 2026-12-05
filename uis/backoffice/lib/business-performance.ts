@@ -37,18 +37,28 @@ export function currentWeekStart(today: Date = new Date()): string {
   return toIsoDay(new Date(midnight - daysSinceMonday * DAY_MS));
 }
 
-const dayFormatter = new Intl.DateTimeFormat("es-ES", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-});
+const dayFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dayFormatter(locale: string): Intl.DateTimeFormat {
+  let formatter = dayFormatters.get(locale);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    dayFormatters.set(locale, formatter);
+  }
+  return formatter;
+}
 
 /** "16 de noviembre de 2026 – 22 de noviembre de 2026": de lunes a domingo. */
-export function formatWeekRange(weekStart: string): string {
+export function formatWeekRange(weekStart: string, locale = "es-ES"): string {
   const monday = parseIsoDay(weekStart);
   const sunday = new Date(monday.getTime() + 6 * DAY_MS);
-  return `${dayFormatter.format(monday)} – ${dayFormatter.format(sunday)}`;
+  const formatter = dayFormatter(locale);
+  return `${formatter.format(monday)} – ${formatter.format(sunday)}`;
 }
 
 export function locationLabel(locationId: string): string {

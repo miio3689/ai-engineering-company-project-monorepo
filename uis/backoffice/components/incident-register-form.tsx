@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { useFlowAbandonment } from "@/hooks/use-flow-abandonment";
 import { createIncident, IncidentServiceError } from "@/services/incidents";
 import { track } from "@/services/telemetry";
@@ -46,6 +47,8 @@ export default function IncidentRegisterForm() {
   const [success, setSuccess] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const { t, localize } = useLanguage();
+  const m = t.incidents.form;
 
   useEffect(() => {
     const firstError = Object.keys(fieldErrors)[0] as IncidentFormField | undefined;
@@ -145,7 +148,7 @@ export default function IncidentRegisterForm() {
       aria-labelledby="incident-register-title"
     >
       <h2 id="incident-register-title" className="mb-5 text-xl font-bold">
-        Datos de la incidencia
+        {m.title}
       </h2>
       <form ref={formRef} noValidate onSubmit={submit}>
         <fieldset
@@ -153,9 +156,9 @@ export default function IncidentRegisterForm() {
           className="grid gap-5 disabled:opacity-70 sm:grid-cols-2"
           aria-busy={isSubmitting}
         >
-          <legend className="sr-only">Formulario de registro de incidencia</legend>
+          <legend className="sr-only">{m.legend}</legend>
           <label className="grid gap-2 font-semibold sm:col-span-2" htmlFor="incident-title">
-            Título *
+            {m.titleField}
             <input
               id="incident-title"
               name="title"
@@ -168,13 +171,13 @@ export default function IncidentRegisterForm() {
             />
             {fieldErrors.title && (
               <span id="title-error" className="font-normal text-red-800">
-                {fieldErrors.title}
+                {localize(fieldErrors.title)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold sm:col-span-2" htmlFor="incident-description">
-            Descripción *
+            {m.description}
             <textarea
               id="incident-description"
               name="description"
@@ -188,13 +191,13 @@ export default function IncidentRegisterForm() {
             />
             {fieldErrors.description && (
               <span id="description-error" className="font-normal text-red-800">
-                {fieldErrors.description}
+                {localize(fieldErrors.description)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="incident-category">
-            Categoría *
+            {m.category}
             <select
               id="incident-category"
               name="category"
@@ -208,20 +211,20 @@ export default function IncidentRegisterForm() {
               aria-invalid={Boolean(fieldErrors.category)}
               aria-describedby={fieldDescription("category")}
             >
-              <option value="">Selecciona una categoría</option>
+              <option value="">{m.selectCategory}</option>
               {INCIDENT_CATEGORIES.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{localize(label)}</option>
               ))}
             </select>
             {fieldErrors.category && (
               <span id="category-error" className="font-normal text-red-800">
-                {fieldErrors.category}
+                {localize(fieldErrors.category)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="incident-status">
-            Estado *
+            {m.status}
             <select
               id="incident-status"
               name="status"
@@ -236,18 +239,18 @@ export default function IncidentRegisterForm() {
               aria-describedby={fieldDescription("status")}
             >
               {INCIDENT_STATUSES.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{localize(label)}</option>
               ))}
             </select>
             {fieldErrors.status && (
               <span id="status-error" className="font-normal text-red-800">
-                {fieldErrors.status}
+                {localize(fieldErrors.status)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="incident-origin">
-            Origen *
+            {m.origin}
             <select
               id="incident-origin"
               name="origin"
@@ -262,12 +265,12 @@ export default function IncidentRegisterForm() {
               aria-describedby={fieldDescription("origin")}
             >
               {INCIDENT_ORIGINS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{localize(label)}</option>
               ))}
             </select>
             {fieldErrors.origin && (
               <span id="origin-error" className="font-normal text-red-800">
-                {fieldErrors.origin}
+                {localize(fieldErrors.origin)}
               </span>
             )}
           </label>
@@ -280,7 +283,7 @@ export default function IncidentRegisterForm() {
             }`}
             htmlFor="incident-branch"
           >
-            Sede *
+            {m.branch}
             <select
               id="incident-branch"
               name="branch"
@@ -295,17 +298,17 @@ export default function IncidentRegisterForm() {
               aria-describedby={fieldDescription("branch")}
             >
               {INCIDENT_BRANCHES.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{localize(label)}</option>
               ))}
             </select>
             {values.origin === "branch" && (
               <span className="font-normal text-orange-900">
-                Indica la sede desde la que se reporta la incidencia.
+                {m.branchHint}
               </span>
             )}
             {fieldErrors.branch && (
               <span id="branch-error" className="font-normal text-red-800">
-                {fieldErrors.branch}
+                {localize(fieldErrors.branch)}
               </span>
             )}
           </label>
@@ -316,11 +319,11 @@ export default function IncidentRegisterForm() {
               disabled={isSubmitting}
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-orange-700 px-5 font-semibold text-white hover:bg-orange-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Guardando incidencia…" : "Registrar incidencia"}
+              {isSubmitting ? m.saving : m.submit}
             </button>
             {isSubmitting && (
               <span role="status" className="text-sm text-gray-700">
-                Enviando los datos…
+                {m.sending}
               </span>
             )}
           </div>
@@ -328,12 +331,12 @@ export default function IncidentRegisterForm() {
 
         {error && (
           <p role="alert" className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">
-            {error}
+            {localize(error)}
           </p>
         )}
         {success && (
           <p role="status" className="mt-5 rounded-lg border border-green-300 bg-green-50 p-4 text-green-900">
-            {success}
+            {localize(success)}
           </p>
         )}
       </form>

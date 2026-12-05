@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 
 import CandidateDetailManager from "@/components/candidate-detail-manager";
 import PageLoadError from "@/components/page-load-error";
+import T from "@/components/t";
 import { fetchCandidateById, fetchCandidateNotes } from "@/services/api";
 import type { Candidate, CandidateNote } from "@/types/models";
 
@@ -68,10 +69,10 @@ export default async function CandidateDetailPage({
   } catch {
     return (
       <PageLoadError
-        title="No se pudo cargar la candidatura"
-        message="El servicio no está disponible. Inténtalo de nuevo o vuelve al listado."
+        title={<T k="candidates.detailLoadErrorTitle" />}
+        message={<T k="candidates.detailLoadErrorMessage" />}
         exitHref="/"
-        exitLabel="Volver al listado"
+        exitLabel={<T k="candidates.backToList" />}
       />
     );
   }
@@ -86,10 +87,10 @@ export default async function CandidateDetailPage({
   } catch {
     return (
       <PageLoadError
-        title="No se pudieron cargar las notas"
-        message="La candidatura está disponible, pero no se pudieron cargar sus notas. Inténtalo de nuevo."
+        title={<T k="candidates.notesLoadErrorTitle" />}
+        message={<T k="candidates.notesLoadErrorMessage" />}
         exitHref="/"
-        exitLabel="Volver al listado"
+        exitLabel={<T k="candidates.backToList" />}
       />
     );
   }

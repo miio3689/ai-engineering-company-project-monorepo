@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { useLanguage } from "@/components/language-provider";
 import { getStageLabel, getStatusLabel } from "@/lib/candidate-labels";
 import type { CandidateStage, CandidateStatus } from "@/types/models";
 
@@ -31,6 +32,8 @@ export default function CandidateListFilters({
   shownCandidates,
 }: CandidateListFiltersProps) {
   const router = useRouter();
+  const { t, localize } = useLanguage();
+  const m = t.candidates.filters;
   const pathname = usePathname();
   const currentSearchParams = useSearchParams();
   const [searchInput, setSearchInput] = useState(searchQuery);
@@ -80,17 +83,17 @@ export default function CandidateListFilters({
   };
 
   return (
-    <section className="filter-panel" aria-label="Filtros de candidaturas">
+    <section className="filter-panel" aria-label={m.ariaLabel}>
       <div className="filter-header">
-        <h2>Filtros</h2>
+        <h2>{m.title}</h2>
         <p aria-live="polite">
-          Mostrando {shownCandidates} de {totalCandidates} candidaturas
+          {m.showing(shownCandidates, totalCandidates)}
         </p>
       </div>
 
       <div className="filter-grid">
         <div className="field-group field-search">
-          <label htmlFor="candidate-search">Buscar por nombre o correo</label>
+          <label htmlFor="candidate-search">{m.search}</label>
           <input
             id="candidate-search"
             name="candidate-search"
@@ -99,12 +102,12 @@ export default function CandidateListFilters({
             onChange={(event) => {
               setSearchInput(event.target.value);
             }}
-            placeholder="Ej. Ana o ana@correo.com"
+            placeholder={m.searchPlaceholder}
           />
         </div>
 
         <div className="field-group">
-          <label htmlFor="status-filter">Filtrar por estado</label>
+          <label htmlFor="status-filter">{m.byStatus}</label>
           <select
             id="status-filter"
             name="status-filter"
@@ -113,17 +116,17 @@ export default function CandidateListFilters({
               updateUrl("status", event.target.value);
             }}
           >
-            <option value="">Todos los estados</option>
+            <option value="">{m.allStatuses}</option>
             {STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>
-                {getStatusLabel(status)}
+                {localize(getStatusLabel(status))}
               </option>
             ))}
           </select>
         </div>
 
         <div className="field-group">
-          <label htmlFor="stage-filter">Filtrar por etapa</label>
+          <label htmlFor="stage-filter">{m.byStage}</label>
           <select
             id="stage-filter"
             name="stage-filter"
@@ -132,10 +135,10 @@ export default function CandidateListFilters({
               updateUrl("stage", event.target.value);
             }}
           >
-            <option value="">Todas las etapas</option>
+            <option value="">{m.allStages}</option>
             {STAGE_OPTIONS.map((stage) => (
               <option key={stage} value={stage}>
-                {getStageLabel(stage)}
+                {localize(getStageLabel(stage))}
               </option>
             ))}
           </select>
@@ -149,7 +152,7 @@ export default function CandidateListFilters({
           onClick={clearFilters}
           disabled={!hasActiveFilters}
         >
-          Limpiar filtros
+          {m.clear}
         </button>
       </div>
     </section>

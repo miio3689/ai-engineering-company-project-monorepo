@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import CreateSupplierForm from "@/components/create-supplier-form";
 import SupplierActions from "@/components/supplier-actions";
 import { fetchSuppliers } from "@/services/suppliers";
@@ -22,6 +23,8 @@ interface DirectoryResult {
 }
 
 export default function SupplierDirectory() {
+  const { t, localize, locale } = useLanguage();
+  const m = t.suppliers;
   const [country, setCountry] = useState<SupplierCountry>();
   const [category, setCategory] = useState<SupplierCategory>();
   const [attempt, setAttempt] = useState(0);
@@ -74,66 +77,66 @@ export default function SupplierDirectory() {
   return (
     <>
       <header className="rounded-2xl border border-orange-200 bg-orange-50 p-5 sm:p-8">
-        <p className="text-sm font-semibold text-orange-800">Brasaland · Compras</p>
-        <h1 className="mt-2 text-2xl font-bold sm:text-3xl" itemProp="name">Directorio de proveedores</h1>
+        <p className="text-sm font-semibold text-orange-800">{m.eyebrow}</p>
+        <h1 className="mt-2 text-2xl font-bold sm:text-3xl" itemProp="name">{m.title}</h1>
         <p className="mt-2 text-gray-600">
-          Consulta las tarifas vigentes y los proveedores de Colombia y Florida.
+          {m.intro}
         </p>
       </header>
 
       <CreateSupplierForm onSaved={handleSaved} />
 
-      <section className="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 sm:grid-cols-2" aria-label="Filtros de proveedores">
+      <section className="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 sm:grid-cols-2" aria-label={m.filtersAria}>
         <div className="grid gap-2">
-          <label className="font-semibold" htmlFor="supplier-country">País</label>
+          <label className="font-semibold" htmlFor="supplier-country">{m.country}</label>
           <select
             id="supplier-country"
             className="min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
             value={country ?? ""}
             onChange={(event) => setCountry(SUPPLIER_COUNTRIES.find((value) => value === event.target.value))}
           >
-            <option value="">Todos los países</option>
+            <option value="">{m.allCountries}</option>
             {SUPPLIER_COUNTRIES.map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
         </div>
         <div className="grid gap-2">
-          <label className="font-semibold" htmlFor="supplier-category">Categoría</label>
+          <label className="font-semibold" htmlFor="supplier-category">{m.category}</label>
           <select
             id="supplier-category"
             className="min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
             value={category ?? ""}
             onChange={(event) => setCategory(SUPPLIER_CATEGORIES.find((value) => value === event.target.value))}
           >
-            <option value="">Todas las categorías</option>
+            <option value="">{m.allCategories}</option>
             {SUPPLIER_CATEGORIES.map((value) => (
-              <option key={value} value={value}>{SUPPLIER_CATEGORY_LABELS[value]}</option>
+              <option key={value} value={value}>{localize(SUPPLIER_CATEGORY_LABELS[value])}</option>
             ))}
           </select>
         </div>
       </section>
 
-      <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5" aria-label="Listado de proveedores" aria-busy={loading}>
+      <section className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5" aria-label={m.listAria} aria-busy={loading}>
         <p role="status" className="mb-4 text-sm text-gray-600">
-          {loading ? "Cargando proveedores…" : result?.error ? "No se pudo cargar el listado." : `${result?.suppliers.length ?? 0} proveedores encontrados`}
+          {loading ? m.loading : result?.error ? m.loadFailed : m.found(result?.suppliers.length ?? 0)}
         </p>
         {!loading && result?.error && (
           <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">
-            <p>{result.error}</p>
+            <p>{localize(result.error)}</p>
             <button type="button" className="mt-3 min-h-11 rounded-lg border border-red-700 px-4 font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => setAttempt((value) => value + 1)}>
-              Reintentar
+              {m.retry}
             </button>
           </div>
         )}
         {!loading && !result?.error && (result?.suppliers?.length ?? 0) === 0 && (
-          <p>No hay proveedores que coincidan con los filtros seleccionados.</p>
+          <p>{m.noMatches}</p>
         )}
         {!loading && !result?.error && Boolean(result?.suppliers?.length) && (
-          <div className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2" tabIndex={0} role="region" aria-label="Tabla de proveedores; desplaza horizontalmente en pantallas pequeñas">
+          <div className="overflow-x-auto rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2" tabIndex={0} role="region" aria-label={m.tableAria}>
             <table className="w-full min-w-[640px] text-left text-sm">
-              <caption className="sr-only">Proveedores con los filtros seleccionados</caption>
+              <caption className="sr-only">{m.caption}</caption>
               <thead className="border-b border-gray-300 bg-gray-50">
                 <tr>
-                  {["Nombre", "País", "Categorías", "Tarifa por unidad", "Estado", "Acciones"].map((heading) => (
+                  {m.headings.map((heading) => (
                     <th key={heading} scope="col" className="px-3 py-3 font-semibold">{heading}</th>
                   ))}
                 </tr>
@@ -141,20 +144,20 @@ export default function SupplierDirectory() {
               <tbody className="divide-y divide-gray-200">
                 {(result?.suppliers ?? []).map((supplier) => (
                   <tr key={supplier.id} className="hover:bg-orange-50">
-                    <th scope="row" className="px-3 py-4 font-semibold">{supplier.name ?? "Proveedor no disponible"}</th>
-                    <td className="px-3 py-4">{supplier.country ?? "País no disponible"}</td>
+                    <th scope="row" className="px-3 py-4 font-semibold">{supplier.name ?? m.nameUnavailable}</th>
+                    <td className="px-3 py-4">{supplier.country ?? m.countryUnavailable}</td>
                     <td className="px-3 py-4">
-                      {(supplier.categories ?? []).map((value) => SUPPLIER_CATEGORY_LABELS[value] ?? value).join(", ") || "Sin categorías"}
+                      {(supplier.categories ?? []).map((value) => localize(SUPPLIER_CATEGORY_LABELS[value] ?? value)).join(", ") || m.noCategories}
                     </td>
                     <td className="whitespace-nowrap px-3 py-4 tabular-nums">
                       {(supplier.currency === "COP" || supplier.currency === "USD")
                         && Number.isFinite(supplier.rate_per_unit)
-                        ? new Intl.NumberFormat("es-CO", { style: "currency", currency: supplier.currency, currencyDisplay: "code" }).format(supplier.rate_per_unit)
-                        : "Tarifa no disponible"}
+                        ? new Intl.NumberFormat(locale("es-CO"), { style: "currency", currency: supplier.currency, currencyDisplay: "code" }).format(supplier.rate_per_unit)
+                        : m.rateUnavailable}
                     </td>
                     <td className="px-3 py-4">
                       <span className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${supplier.status === SupplierStatus.Active ? "bg-green-100 text-green-900" : "bg-gray-200 text-gray-800"}`}>
-                        {supplier.status === SupplierStatus.Active ? "Activo" : supplier.status === SupplierStatus.Suspended ? "Suspendido" : "Estado no disponible"}
+                        {supplier.status === SupplierStatus.Active ? m.active : supplier.status === SupplierStatus.Suspended ? m.suspended : m.statusUnavailable}
                       </span>
                     </td>
                     <td className="px-3 py-4">

@@ -3,19 +3,23 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const sections = [
-  { href: "/incidents/register", label: "Registrar incidencia" },
-  { href: "/incidents/list", label: "Listado" },
-  { href: "/incidents/summary", label: "Resumen" },
+import { useLanguage } from "@/components/language-provider";
+
+const sections: { href: string; label: "register" | "list" | "summary" }[] = [
+  { href: "/incidents/register", label: "register" },
+  { href: "/incidents/list", label: "list" },
+  { href: "/incidents/summary", label: "summary" },
 ];
 
 export default function IncidentManagerNavigation() {
   const pathname = usePathname();
+  const { t } = useLanguage();
+  const m = t.incidents.manager;
 
   return (
     <nav
       className="flex flex-wrap gap-2"
-      aria-label="Navegación del gestor de incidencias"
+      aria-label={m.navAria}
     >
       {sections.map(({ href, label }) => (
         <Link
@@ -28,7 +32,7 @@ export default function IncidentManagerNavigation() {
               : "border-gray-300 bg-white text-gray-800 hover:bg-orange-50"
           }`}
         >
-          {label}
+          {m[label]}
         </Link>
       ))}
     </nav>

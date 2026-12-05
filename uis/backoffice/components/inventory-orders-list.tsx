@@ -2,14 +2,18 @@
 
 import Link from "next/link";
 
+import { useLanguage } from "@/components/language-provider";
 import { useInventoryOrders } from "@/hooks/use-inventory-orders";
 import { formatOrderDate, formatQuantity } from "@/lib/inventory-format";
+import type { Dictionary } from "@/lib/i18n";
 import { EXIT_REASON_LABELS, type InventoryOrder } from "@/types/inventory";
 
-function orderType(order: InventoryOrder) {
+type OrderMessages = Dictionary["inventory"]["orders"];
+
+function orderType(order: InventoryOrder, m: OrderMessages) {
   return order.type === "inbound"
-    ? { label: "Entrada", symbol: "↓", className: "bg-green-100 text-green-950" }
-    : { label: "Salida", symbol: "↑", className: "bg-amber-100 text-amber-950" };
+    ? { label: m.inbound, symbol: "↓", className: "bg-green-100 text-green-950" }
+    : { label: m.outbound, symbol: "↑", className: "bg-amber-100 text-amber-950" };
 }
 
 function orderDetail(order: InventoryOrder) {
@@ -18,18 +22,16 @@ function orderDetail(order: InventoryOrder) {
     : EXIT_REASON_LABELS[order.reason];
 }
 
-function orderSummary(orders: InventoryOrder[]) {
+function orderSummary(orders: InventoryOrder[], m: OrderMessages) {
   const inbound = orders.filter((order) => order.type === "inbound").length;
   const outbound = orders.length - inbound;
-  const orderLabel = orders.length === 1 ? "orden" : "órdenes";
-  const inboundLabel = inbound === 1 ? "entrada" : "entradas";
-  const outboundLabel = outbound === 1 ? "salida" : "salidas";
 
-  return `${orders.length} ${orderLabel}: ${inbound} ${inboundLabel} y ${outbound} ${outboundLabel}`;
+  return m.summary(orders.length, inbound, outbound);
 }
 
 function InventoryOrderType({ order }: { order: InventoryOrder }) {
-  const type = orderType(order);
+  const { t } = useLanguage();
+  const type = orderType(order, t.inventory.orders);
   return (
     <span className={`inline-flex items-center gap-2 rounded px-2.5 py-1 font-semibold ${type.className}`}>
       <span aria-hidden="true">{type.symbol}</span>
@@ -40,11 +42,14 @@ function InventoryOrderType({ order }: { order: InventoryOrder }) {
 
 export default function InventoryOrdersList() {
   const { orders, unitsByIngredientId, loading, error, retry } = useInventoryOrders();
+  const { t, localize, locale } = useLanguage();
+  const m = t.inventory.orders;
+  const dateLocale = locale("es-ES");
 
   if (loading) {
     return (
       <p role="status" className="rounded-lg border border-gray-200 bg-white p-5 text-gray-700">
-        Cargando historial de órdenes...
+        {m.loading}
       </p>
     );
   }
@@ -52,13 +57,13 @@ export default function InventoryOrdersList() {
   if (error) {
     return (
       <div role="alert" className="grid gap-3 rounded-lg border border-red-300 bg-red-50 p-5 text-red-950">
-        <p>{error}</p>
+        <p>{localize(error)}</p>
         <button
           type="button"
           onClick={retry}
           className="min-h-11 w-fit rounded border border-red-800 px-4 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
         >
-          Reintentar
+          {t.inventory.retry}
         </button>
       </div>
     );
@@ -67,19 +72,19 @@ export default function InventoryOrdersList() {
   if (orders.length === 0) {
     return (
       <section className="grid gap-4 rounded-lg border border-gray-200 bg-white p-5">
-        <p role="status" className="text-gray-700">Aún no hay órdenes registradas</p>
+        <p role="status" className="text-gray-700">{m.empty}</p>
         <div className="flex flex-wrap gap-4">
           <Link
             href="/inventory/orders/inbound"
             className="font-semibold text-orange-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Registrar entrada
+            {t.inventory.registerInbound}
           </Link>
           <Link
             href="/inventory/orders/outbound"
             className="font-semibold text-orange-800 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
           >
-            Registrar salida
+            {t.inventory.registerOutbound}
           </Link>
         </div>
       </section>
@@ -87,44 +92,44 @@ export default function InventoryOrdersList() {
   }
 
   return (
-    <section className="grid min-w-0 gap-4" aria-label="Órdenes de inventario">
-      <p className="font-semibold text-gray-800">{orderSummary(orders)}</p>
+    <section className="grid min-w-0 gap-4" aria-label={m.aria}>
+      <p className="font-semibold text-gray-800">{orderSummary(orders, m)}</p>
 
       <div className="hidden min-w-0 overflow-x-auto rounded-lg border border-gray-200 bg-white md:block">
         <table className="w-full min-w-[980px] border-collapse text-left text-sm text-gray-800">
-          <caption className="sr-only">Historial de órdenes de inventario, solo lectura</caption>
+          <caption className="sr-only">{m.caption}</caption>
           <thead className="bg-gray-100 text-xs uppercase text-gray-700">
             <tr>
-              <th scope="col" className="px-4 py-3">Fecha</th>
-              <th scope="col" className="px-4 py-3">Tipo</th>
-              <th scope="col" className="px-4 py-3">Ingrediente</th>
-              <th scope="col" className="px-4 py-3">Cantidad</th>
-              <th scope="col" className="px-4 py-3">Detalle</th>
-              <th scope="col" className="px-4 py-3">Local</th>
-              <th scope="col" className="px-4 py-3">Usuario</th>
+              <th scope="col" className="px-4 py-3">{m.date}</th>
+              <th scope="col" className="px-4 py-3">{m.type}</th>
+              <th scope="col" className="px-4 py-3">{m.ingredient}</th>
+              <th scope="col" className="px-4 py-3">{m.quantity}</th>
+              <th scope="col" className="px-4 py-3">{m.detail}</th>
+              <th scope="col" className="px-4 py-3">{t.inventory.location}</th>
+              <th scope="col" className="px-4 py-3">{m.user}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
             {orders.map((order) => (
               <tr key={`${order.type}-${order.id}`} className="align-middle">
-                <td className="whitespace-nowrap px-4 py-4">{formatOrderDate(order.created_at)}</td>
+                <td className="whitespace-nowrap px-4 py-4">{localize(formatOrderDate(order.created_at, dateLocale))}</td>
                 <td className="px-4 py-4"><InventoryOrderType order={order} /></td>
                 <td className="px-4 py-4">
                   <span className="block font-semibold">{order.name}</span>
                   <span className="text-gray-600">{order.sku}</span>
                 </td>
                 <td className="whitespace-nowrap px-4 py-4">
-                  {formatQuantity(order.quantity)}{unitsByIngredientId[order.ingredient_id]
+                  {formatQuantity(order.quantity, dateLocale)}{unitsByIngredientId[order.ingredient_id]
                     ? ` ${unitsByIngredientId[order.ingredient_id]}`
                     : ""}
                 </td>
                 <td className="px-4 py-4">
                   <span className="text-gray-600">
-                    {order.type === "inbound" ? "Proveedor: " : "Motivo: "}
+                    {order.type === "inbound" ? m.supplierPrefix : m.reasonPrefix}
                   </span>
-                  {orderDetail(order)}
+                  {localize(orderDetail(order))}
                 </td>
-                <td className="whitespace-nowrap px-4 py-4">Local {order.location_id}</td>
+                <td className="whitespace-nowrap px-4 py-4">{t.inventory.locationLabel(order.location_id)}</td>
                 <td className="px-4 py-4">{order.user_uuid}</td>
               </tr>
             ))}
@@ -132,29 +137,29 @@ export default function InventoryOrdersList() {
         </table>
       </div>
 
-      <ul className="grid gap-3 md:hidden" aria-label="Órdenes">
+      <ul className="grid gap-3 md:hidden" aria-label={m.mobileAria}>
         {orders.map((order) => (
           <li key={`${order.type}-${order.id}`} className="grid gap-3 rounded-lg border border-gray-200 bg-white p-4 text-sm text-gray-800">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <InventoryOrderType order={order} />
-              <time className="text-gray-600">{formatOrderDate(order.created_at)}</time>
+              <time className="text-gray-600">{localize(formatOrderDate(order.created_at, dateLocale))}</time>
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2">
-              <dt className="font-semibold">Ingrediente</dt>
+              <dt className="font-semibold">{m.ingredient}</dt>
               <dd>{order.name} <span className="text-gray-600">({order.sku})</span></dd>
-              <dt className="font-semibold">Cantidad</dt>
+              <dt className="font-semibold">{m.quantity}</dt>
               <dd>
-                {formatQuantity(order.quantity)}{unitsByIngredientId[order.ingredient_id]
+                {formatQuantity(order.quantity, dateLocale)}{unitsByIngredientId[order.ingredient_id]
                   ? ` ${unitsByIngredientId[order.ingredient_id]}`
                   : ""}
               </dd>
               <dt className="font-semibold">
-                {order.type === "inbound" ? "Proveedor" : "Motivo"}
+                {order.type === "inbound" ? m.supplier : m.reason}
               </dt>
-              <dd>{orderDetail(order)}</dd>
-              <dt className="font-semibold">Local</dt>
-              <dd>Local {order.location_id}</dd>
-              <dt className="font-semibold">Usuario</dt>
+              <dd>{localize(orderDetail(order))}</dd>
+              <dt className="font-semibold">{t.inventory.location}</dt>
+              <dd>{t.inventory.locationLabel(order.location_id)}</dd>
+              <dt className="font-semibold">{m.user}</dt>
               <dd className="break-all">{order.user_uuid}</dd>
             </dl>
           </li>

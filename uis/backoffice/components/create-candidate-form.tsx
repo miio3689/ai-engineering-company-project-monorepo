@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { useLanguage } from "@/components/language-provider";
 import { getStageLabel, getStatusLabel } from "@/lib/candidate-labels";
 import { createCandidate } from "@/services/api";
 import type { CandidateStage, CandidateStatus } from "@/types/models";
@@ -32,6 +33,8 @@ const INITIAL_VALUES: CandidateFormValues = {
 
 export default function CreateCandidateForm() {
   const router = useRouter();
+  const { t, localize } = useLanguage();
+  const m = t.candidates.form;
   const [values, setValues] = useState<CandidateFormValues>(INITIAL_VALUES);
   const [errors, setErrors] = useState<CandidateFormErrors>({});
   const [busy, setBusy] = useState(false);
@@ -87,11 +90,11 @@ export default function CreateCandidateForm() {
   };
 
   return (
-    <section className="form-panel" aria-label="Crear candidatura">
-      <h2>Nueva candidatura</h2>
+    <section className="form-panel" aria-label={m.createAria}>
+      <h2>{m.newTitle}</h2>
       <form onSubmit={handleSubmit} className="form-grid" noValidate>
         <label>
-          Nombre completo
+          {m.fullName}
           <input
             type="text"
             value={values.name}
@@ -100,11 +103,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.name)}
           />
-          {errors.name && <span className="field-error">{errors.name}</span>}
+          {errors.name && <span className="field-error">{localize(errors.name)}</span>}
         </label>
 
         <label>
-          Email
+          {m.email}
           <input
             type="email"
             value={values.email}
@@ -113,11 +116,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.email)}
           />
-          {errors.email && <span className="field-error">{errors.email}</span>}
+          {errors.email && <span className="field-error">{localize(errors.email)}</span>}
         </label>
 
         <label>
-          Telefono
+          {m.phone}
           <input
             type="tel"
             value={values.phone}
@@ -126,11 +129,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.phone)}
           />
-          {errors.phone && <span className="field-error">{errors.phone}</span>}
+          {errors.phone && <span className="field-error">{localize(errors.phone)}</span>}
         </label>
 
         <label>
-          Puesto
+          {m.position}
           <input
             type="text"
             value={values.position}
@@ -139,11 +142,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.position)}
           />
-          {errors.position && <span className="field-error">{errors.position}</span>}
+          {errors.position && <span className="field-error">{localize(errors.position)}</span>}
         </label>
 
         <label>
-          LinkedIn (opcional)
+          {m.linkedin}
           <input
             type="url"
             value={values.linkedinUrl}
@@ -152,11 +155,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.linkedinUrl)}
           />
-          {errors.linkedinUrl && <span className="field-error">{errors.linkedinUrl}</span>}
+          {errors.linkedinUrl && <span className="field-error">{localize(errors.linkedinUrl)}</span>}
         </label>
 
         <label>
-          URL del CV (opcional)
+          {m.resumeUrl}
           <input
             type="url"
             value={values.resumeUrl}
@@ -165,11 +168,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.resumeUrl)}
           />
-          {errors.resumeUrl && <span className="field-error">{errors.resumeUrl}</span>}
+          {errors.resumeUrl && <span className="field-error">{localize(errors.resumeUrl)}</span>}
         </label>
 
         <label>
-          Anos de experiencia
+          {m.years}
           <input
             type="number"
             min={0}
@@ -180,11 +183,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.yearsOfExperience)}
           />
-          {errors.yearsOfExperience && <span className="field-error">{errors.yearsOfExperience}</span>}
+          {errors.yearsOfExperience && <span className="field-error">{localize(errors.yearsOfExperience)}</span>}
         </label>
 
         <label>
-          Fecha de aplicacion
+          {m.appliedAt}
           <input
             type="date"
             value={values.appliedAt}
@@ -193,11 +196,11 @@ export default function CreateCandidateForm() {
             }}
             aria-invalid={Boolean(errors.appliedAt)}
           />
-          {errors.appliedAt && <span className="field-error">{errors.appliedAt}</span>}
+          {errors.appliedAt && <span className="field-error">{localize(errors.appliedAt)}</span>}
         </label>
 
         <label>
-          Estado
+          {m.status}
           <select
             value={values.status}
             onChange={(event) => {
@@ -206,15 +209,15 @@ export default function CreateCandidateForm() {
           >
             {STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>
-                {getStatusLabel(status)}
+                {localize(getStatusLabel(status))}
               </option>
             ))}
           </select>
-          {errors.status && <span className="field-error">{errors.status}</span>}
+          {errors.status && <span className="field-error">{localize(errors.status)}</span>}
         </label>
 
         <label>
-          Etapa
+          {m.stage}
           <select
             value={values.stage}
             onChange={(event) => {
@@ -223,27 +226,27 @@ export default function CreateCandidateForm() {
           >
             {STAGE_OPTIONS.map((stage) => (
               <option key={stage} value={stage}>
-                {getStageLabel(stage)}
+                {localize(getStageLabel(stage))}
               </option>
             ))}
           </select>
-          {errors.stage && <span className="field-error">{errors.stage}</span>}
+          {errors.stage && <span className="field-error">{localize(errors.stage)}</span>}
         </label>
 
         <div className="form-actions full-row">
           <button type="submit" className="primary-button" disabled={busy}>
-            {busy ? "Guardando..." : "Crear candidatura"}
+            {busy ? m.saving : m.create}
           </button>
         </div>
 
         {apiError && (
           <p className="feedback-error full-row" role="alert">
-            {apiError}
+            {localize(apiError)}
           </p>
         )}
         {successMessage && (
           <p className="feedback-success full-row" role="status">
-            {successMessage}
+            {localize(successMessage)}
           </p>
         )}
       </form>

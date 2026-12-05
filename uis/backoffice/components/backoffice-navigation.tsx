@@ -4,42 +4,50 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { useLanguage } from "@/components/language-provider";
+import LanguageSwitcher from "@/components/language-switcher";
+import type { Dictionary } from "@/lib/i18n";
 import { ACCESS_TOKEN_KEY } from "@/services/api-client";
 
-type NavLink = { href: string; label: string };
-type NavTab = { title: string; links: NavLink[] };
+type NavLabel = keyof Dictionary["shell"]["nav"];
+type NavLink = { href: string; label: NavLabel };
+// `id` is language-independent: it keeps the open tab and the dropdown ids stable when the language changes.
+type NavTab = { id: string; title: NavLabel; links: NavLink[] };
 
 // Same routes and labels as before, grouped into a few top-level tabs.
 const tabs: NavTab[] = [
-  { title: "Candidaturas", links: [{ href: "/", label: "Candidaturas" }] },
+  { id: "candidaturas", title: "candidates", links: [{ href: "/", label: "candidates" }] },
   {
-    title: "Operaciones",
+    id: "operaciones",
+    title: "operations",
     links: [
-      { href: "/incidents", label: "Incidencias" },
-      { href: "/incidents/list", label: "Gestor de incidencias" },
-      { href: "/inventory/products", label: "Inventario" },
+      { href: "/incidents", label: "incidents" },
+      { href: "/incidents/list", label: "incidentManager" },
+      { href: "/inventory/products", label: "inventory" },
     ],
   },
   {
-    title: "Compras",
+    id: "compras",
+    title: "purchasing",
     links: [
-      { href: "/suppliers", label: "Proveedores" },
-      { href: "/rfp", label: "RFPs" },
+      { href: "/suppliers", label: "suppliers" },
+      { href: "/rfp", label: "rfps" },
     ],
   },
   {
-    title: "Análisis",
+    id: "analisis",
+    title: "analytics",
     links: [
-      { href: "/reporting", label: "Reporte semanal" },
-      { href: "/telemetry", label: "Telemetría" },
-      { href: "/knowledge", label: "Base de conocimiento" },
+      { href: "/reporting", label: "weeklyReport" },
+      { href: "/telemetry", label: "telemetry" },
+      { href: "/knowledge", label: "knowledge" },
     ],
   },
 ];
 
 const accountLinks: NavLink[] = [
-  { href: "/account/profile", label: "Mi perfil" },
-  { href: "/account/change-password", label: "Cambiar contraseña" },
+  { href: "/account/profile", label: "profile" },
+  { href: "/account/change-password", label: "changePassword" },
 ];
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2";
@@ -58,7 +66,9 @@ function Chevron({ open }: { open: boolean }) {
 
 export default function BackofficeNavigation() {
   const pathname = usePathname();
-  const [error, setError] = useState<string | null>(null);
+  const { t } = useLanguage();
+  const nav = t.shell.nav;
+  const [error, setError] = useState<"logoutError" | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openTab, setOpenTab] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -72,13 +82,22 @@ export default function BackofficeNavigation() {
     return () => document.removeEventListener("mousedown", closeOnOutsideClick);
   }, [openTab]);
 
-  if (["/login", "/register", "/forgot-password", "/reset-password"].includes(pathname)) return null;
+  // Public pages have no menu: only the language switcher.
+  if (["/login", "/register", "/forgot-password", "/reset-password"].includes(pathname)) {
+    return (
+      <header className="px-4 pt-4">
+        <div className="mx-auto flex max-w-lg justify-end">
+          <LanguageSwitcher />
+        </div>
+      </header>
+    );
+  }
 
   function logout() {
     try {
       window.localStorage.removeItem(ACCESS_TOKEN_KEY);
     } catch {
-      setError("No se pudo cerrar la sesión. Permite el almacenamiento local y vuelve a intentarlo.");
+      setError("logoutError");
       return;
     }
     window.dispatchEvent(new Event("storage"));
@@ -94,21 +113,21 @@ export default function BackofficeNavigation() {
     setMenuOpen(false);
   }
 
-  function toggleTab(title: string) {
-    setOpenTab((current) => (current === title ? null : title));
+  function toggleTab(tabId: string) {
+    setOpenTab((current) => (current === tabId ? null : tabId));
   }
 
-  function renderDropdown(title: string, links: NavLink[], { extra, alignRight = false, itemClass = "" }: { extra?: ReactNode; alignRight?: boolean; itemClass?: string } = {}) {
-    const open = openTab === title;
+  function renderDropdown(tabId: string, title: string, links: NavLink[], { extra, alignRight = false, itemClass = "" }: { extra?: ReactNode; alignRight?: boolean; itemClass?: string } = {}) {
+    const open = openTab === tabId;
     const active = links.some(({ href }) => isCurrent(href));
-    const id = `backoffice-tab-${title.toLowerCase().normalize("NFD").replace(/[^a-z]/g, "")}`;
+    const id = `backoffice-tab-${tabId}`;
     return (
-      <li key={title} className={`relative ${itemClass}`}>
+      <li key={tabId} className={`relative ${itemClass}`}>
         <button
           type="button"
           aria-expanded={open}
           aria-controls={id}
-          onClick={() => toggleTab(title)}
+          onClick={() => toggleTab(tabId)}
           className={`${tabClass} ${active ? "bg-gray-100 lg:border-gray-800 lg:bg-transparent" : "lg:border-transparent"} hover:bg-gray-100`}
         >
           {title}
@@ -118,7 +137,7 @@ export default function BackofficeNavigation() {
           {links.map(({ href, label }) => (
             <li key={href}>
               <Link href={href} aria-current={isCurrent(href) ? "page" : undefined} className={subLinkClass} onClick={closeAll}>
-                {label}
+                {nav[label]}
               </Link>
             </li>
           ))}
@@ -135,7 +154,7 @@ export default function BackofficeNavigation() {
         if (event.key === "Escape") closeAll();
       }}
     >
-      <nav ref={navRef} className="mx-auto max-w-6xl py-2 lg:py-0" aria-label="Navegación del backoffice">
+      <nav ref={navRef} className="mx-auto max-w-6xl py-2 lg:py-0" aria-label={nav.ariaLabel}>
         <button
           type="button"
           aria-expanded={menuOpen}
@@ -146,43 +165,47 @@ export default function BackofficeNavigation() {
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
-          Menú
+          {nav.menu}
         </button>
 
         <ul
           id="backoffice-menu"
           className={`${menuOpen ? "grid" : "hidden"} max-h-[calc(100dvh-4rem)] gap-1 overflow-y-auto pt-2 lg:flex lg:max-h-none lg:items-stretch lg:gap-1 lg:overflow-visible lg:pt-0`}
         >
-          {tabs.map(({ title, links }) =>
+          {tabs.map(({ id, title, links }) =>
             links.length === 1 ? (
-              <li key={title}>
+              <li key={id}>
                 <Link
                   href={links[0].href}
                   aria-current={isCurrent(links[0].href) ? "page" : undefined}
                   onClick={closeAll}
                   className={`${tabClass} hover:bg-gray-100 aria-[current=page]:bg-gray-100 lg:border-transparent lg:aria-[current=page]:border-gray-800 lg:aria-[current=page]:bg-transparent`}
                 >
-                  {links[0].label}
+                  {nav[links[0].label]}
                 </Link>
               </li>
             ) : (
-              renderDropdown(title, links)
+              renderDropdown(id, nav[title], links)
             ),
           )}
-          {renderDropdown("Mi cuenta", accountLinks, {
+          {renderDropdown("micuenta", nav.account, accountLinks, {
             alignRight: true,
             itemClass: "mt-2 border-t border-gray-200 pt-2 lg:ml-auto lg:mt-0 lg:border-0 lg:pt-0",
             extra: (
             <li className="mt-1 border-t border-gray-200 pt-1">
               <button type="button" onClick={logout} className={`flex min-h-11 w-full items-center rounded px-3 text-left hover:bg-gray-100 ${focusRing}`}>
-                Cerrar sesión
+                {nav.logout}
               </button>
             </li>
             ),
           })}
+          {/* Same item for the desktop bar and the mobile panel. */}
+          <li className="mt-2 border-t border-gray-200 px-3 pt-3 pb-1 lg:mt-0 lg:flex lg:items-center lg:border-0 lg:px-0 lg:pl-2 lg:py-0">
+            <LanguageSwitcher />
+          </li>
         </ul>
       </nav>
-      {error && <p role="alert" className="mx-auto mb-2 max-w-6xl rounded bg-red-50 p-3 text-red-900">{error}</p>}
+      {error && <p role="alert" className="mx-auto mb-2 max-w-6xl rounded bg-red-50 p-3 text-red-900">{nav[error]}</p>}
     </header>
   );
 }
