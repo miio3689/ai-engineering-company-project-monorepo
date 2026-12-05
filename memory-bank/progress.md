@@ -734,3 +734,30 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
 - Pendiente:
   - Riesgos no críticos de la sección 6 del informe (actualizaciones del SO, builds de producción, JWT en `localStorage`, Keycloak `start-dev`, análisis de CVE y alertas).
 - Fuera de alcance (preexistente): `services/api/tests/test_inventory_models.py::test_create_all_registers_three_tables_without_stock_column` falla solo cuando se ejecuta después de otros tests de `services/api/tests` (también sin estos cambios).
+
+## Prácticas Seguras en la Integración de IA (informe NIST)
+
+- Informe: `docs/security/nist-ai/README.md`.
+  - Ley 1581 (Colombia) y FIPA (Florida).
+  - Mapa de entradas externas al modelo.
+  - Inventario de sistemas de IA con responsable y reparto de responsabilidades con terceros.
+  - Las seis funciones NIST con acciones priorizadas.
+  - Acciones irreversibles del BRIEFING §5.
+  - Brechas pendientes, con su riesgo y la mitigación propuesta.
+- Controles nuevos:
+  - Injection indirecta: `prompt_safety.EMBEDDED_DIRECTIVE_PATTERNS` y `external_signals` neutralizan órdenes dirigidas al asistente dentro de manuales, datos de MCP, memoria y RFPs. Sin falsos positivos en los 18 fragmentos reales.
+  - `/knowledge/query` pasa por `check_input` antes del modelo; antes no tenía guard.
+  - `customer_pii` bloquea pedir puntos, saldo o historial de un cliente identificado por correo o teléfono.
+  - Rate limit de llamadas al modelo (`services/api/model_rate_limit.py`): 429 con `Retry-After` en `/agent/query`, el chat WS, `/knowledge/query` y las RFPs. Variables `MODEL_RATE_LIMIT_*` y `RFP_RATE_LIMIT_*` en `.env.example`.
+  - Proveedores: cambiar el estado o eliminar exige `confirm=true` (sin él, 428) y deja un log `api.suppliers.audit`. El backoffice pide confirmación con un diálogo (`supplier-actions.tsx`, autorizado por la desarrolladora).
+- Tests:
+  - 21 en `tests/security/test_nist_ai_controls.py`, con los dos casos de prompt injection del BRIEFING §4 contra un modelo falso «obediente».
+  - `tests/conftest.py` reinicia los limitadores en cada test.
+  - Suite de CI en una copia limpia: 474 passed.
+  - `services/api/tests`: 231 passed; solo falla `test_inventory_models`, que ya fallaba antes según el orden de ejecución.
+  - Backoffice: `test:auth` (18 tests), typecheck y lint OK.
+- Pendiente (P1 del informe):
+  - Retención y redacción de las trazas.
+  - Rol `manager` para `POST /rfp/tickets`.
+  - Alertas sobre los eventos de guardrails.
+- Fuera de alcance: hay 188 archivos de `node_modules/` de la raíz versionados en git.

@@ -261,10 +261,12 @@ test("all existing service surfaces use the shared token client", async () => {
   await fetchSuppliers({ country: "USA", category: "carne" });
   await createSupplier({});
   await updateSupplierRate(1, 10);
-  await updateSupplierStatus(1, "active");
+  await updateSupplierStatus(1, "active", { confirmed: true });
+  await assert.rejects(updateSupplierStatus(1, "suspended"), /confirmación explícita/);
   await analyzeIncidentCsv(new File(["csv"], "test.csv"));
   assert.equal(paths.length, 7);
   assert.ok(paths.some((path) => path.endsWith("/suppliers?country=USA&category=carne")));
+  assert.ok(paths.some((path) => path.endsWith("/suppliers/1/status?confirm=true")));
   globalThis.fetch = async () => new Response("<html>Unavailable</html>");
   await assert.rejects(fetchCandidates(), /respuesta no válida/);
   await assert.rejects(

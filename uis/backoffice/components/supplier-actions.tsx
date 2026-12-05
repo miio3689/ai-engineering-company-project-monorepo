@@ -79,10 +79,22 @@ export default function SupplierActions({ supplier, onSaved }: {
       )}
       <button type="button" disabled={busy} className={buttonClass}
         aria-label={`${supplier.status === SupplierStatus.Active ? "Suspender" : "Activar"} a ${supplier.name}`}
-        onClick={() => void save(
-          () => updateSupplierStatus(supplier.id, supplier.status === SupplierStatus.Active ? SupplierStatus.Suspended : SupplierStatus.Active),
-          supplier.status === SupplierStatus.Active ? "Proveedor suspendido." : "Proveedor activado.",
-        )}>
+        onClick={() => {
+          // Irreversible action (BRIEFING NIST §5): explicit human confirmation naming the supplier.
+          const suspending = supplier.status === SupplierStatus.Active;
+          const question = suspending
+            ? `¿Seguro que quieres suspender a ${supplier.name}? Dejará de recibir pedidos hasta que se reactive.`
+            : `¿Seguro que quieres activar a ${supplier.name}? Volverá a poder recibir pedidos.`;
+          if (!window.confirm(question)) {
+            setError(null);
+            setSuccess("Cambio cancelado: el proveedor no se ha modificado.");
+            return;
+          }
+          void save(
+            () => updateSupplierStatus(supplier.id, suspending ? SupplierStatus.Suspended : SupplierStatus.Active, { confirmed: true }),
+            suspending ? "Proveedor suspendido." : "Proveedor activado.",
+          );
+        }}>
         {supplier.status === SupplierStatus.Active ? "Suspender" : "Activar"}
       </button>
       {busy && <p role="status">Guardando…</p>}

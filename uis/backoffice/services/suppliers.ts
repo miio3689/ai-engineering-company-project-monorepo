@@ -122,6 +122,7 @@ async function writeSupplier(path: string, method: "POST" | "PATCH", body: objec
       throw new Error(supplierErrorMessage(payload));
     }
     if (response.status === 404) throw new Error("El proveedor ya no existe. Vuelve a cargar el listado.");
+    if (response.status === 428) throw new Error("Esta acción necesita tu confirmación explícita. Vuelve a intentarlo y confírmala.");
     throw new Error(`No se pudo guardar el proveedor. ${API_UNAVAILABLE_MESSAGE}`);
   }
   const supplier = await readJsonResponse<unknown>(response);
@@ -137,6 +138,19 @@ export function updateSupplierRate(id: number, rate_per_unit: number): Promise<S
   return writeSupplier(`/${id}/rate`, "PATCH", { rate_per_unit });
 }
 
-export function updateSupplierStatus(id: number, status: SupplierStatus): Promise<Supplier> {
-  return writeSupplier(`/${id}/status`, "PATCH", { status });
+/**
+ * Changing a supplier's status is an irreversible action (BRIEFING NIST §5): the API
+ * refuses it (428) without `confirm=true`, and the caller must state that a person
+ * confirmed it. `supplier-actions.tsx` only passes `{ confirmed: true }` after the
+ * confirmation dialog is accepted.
+ */
+export function updateSupplierStatus(
+  id: number,
+  status: SupplierStatus,
+  confirmation: { confirmed: true },
+): Promise<Supplier> {
+  if (confirmation?.confirmed !== true) {
+    return Promise.reject(new Error("Esta acción necesita tu confirmación explícita."));
+  }
+  return writeSupplier(`/${id}/status?confirm=true`, "PATCH", { status });
 }

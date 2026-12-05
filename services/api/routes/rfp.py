@@ -24,6 +24,7 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
 from services.api.auth_security import get_current_user, require_manager
+from services.api.model_rate_limit import rate_limited, rfp_runs
 from services.api.models import UserResponse, UserRole
 
 router = APIRouter(prefix="/rfp", tags=["rfp"])
@@ -95,7 +96,7 @@ def _unavailable(exc: Exception, action: str) -> HTTPException:
 @router.post("/tickets", response_model=TicketAccepted, status_code=status.HTTP_202_ACCEPTED)
 async def upload_rfp(
     file: UploadFile = File(..., description="RFP en PDF"),
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(rate_limited("rfp", rfp_runs)),  # several model calls per PDF
 ) -> dict[str, Any]:
     """Receive the PDF and open the ticket; the analysis runs in the background."""
     from data.pipelines.rfp_intake import intake, store
@@ -380,7 +381,7 @@ def get_rfp_trace(
 @router.post("/tickets/{ticket_id}/proposal", response_model=TicketAccepted, status_code=status.HTTP_202_ACCEPTED)
 def generate_rfp_proposal(
     ticket_id: str = Path(description="ticket en analisis_completo con el handoff de la Parte 1 pendiente"),
-    _current_user: UserResponse = Depends(get_current_user),
+    _current_user: UserResponse = Depends(rate_limited("rfp", rfp_runs)),  # one model run per department
 ) -> dict[str, Any]:
     """Part 2 on demand: enqueue the drafting of an analysed ticket (normally automatic)."""
     from data.pipelines.rfp_intake import store

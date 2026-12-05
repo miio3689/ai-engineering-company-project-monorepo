@@ -66,11 +66,13 @@ class SupplierEndpointsTests(unittest.TestCase):
         url = f"/suppliers/{created['id']}"
         self.assertEqual(self.client.get(url).json(), created)
         self.assertEqual(len(self.client.get("/suppliers").json()), 16)
-        response = self.client.delete(url)
+        self.assertEqual(self.client.delete(url).status_code, 428)  # no confirmation: nothing deleted
+        self.assertEqual(self.client.get(url).status_code, 200)
+        response = self.client.delete(url, params={"confirm": "true"})
         self.assertEqual(response.status_code, 204)
         self.assertEqual(response.content, b"")
         self.assertEqual(self.client.get(url).status_code, 404)
-        self.assertEqual(self.client.delete(url).status_code, 404)
+        self.assertEqual(self.client.delete(url, params={"confirm": "true"}).status_code, 404)
         self.assertEqual(len(self.client.get("/suppliers").json()), 15)
 
     def test_supplier_input_and_output_schemas_are_separate_and_keep_all_fields(self):
@@ -158,7 +160,7 @@ class SupplierEndpointsTests(unittest.TestCase):
     def test_status_updates_only_status(self):
         before = self.client.get("/suppliers/1").json()
         for status in ("suspended", "active"):
-            response = self.client.patch("/suppliers/1/status", json={"status": status})
+            response = self.client.patch("/suppliers/1/status", json={"status": status}, params={"confirm": "true"})
             self.assertEqual(response.status_code, 200)
             self.assertEqual(response.json(), before | {"status": status})
             self.assertEqual(self.client.get("/suppliers/1").json(), response.json())
@@ -214,8 +216,8 @@ class SupplierEndpointsTests(unittest.TestCase):
         for method, url, kwargs in [
             ("get", "/suppliers/999999", {}),
             ("patch", "/suppliers/999999/rate", {"json": {"rate_per_unit": 1}}),
-            ("patch", "/suppliers/999999/status", {"json": {"status": "active"}}),
-            ("delete", "/suppliers/999999", {}),
+            ("patch", "/suppliers/999999/status", {"json": {"status": "active"}, "params": {"confirm": "true"}}),
+            ("delete", "/suppliers/999999", {"params": {"confirm": "true"}}),
         ]:
             with self.subTest(method=method, url=url):
                 response = self.client.request(method, url, **kwargs)
