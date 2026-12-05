@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import AuthGuard from "@/components/auth-guard";
+import BackofficeFooter from "@/components/backoffice-footer";
 import BackofficeNavigation from "@/components/backoffice-navigation";
 import TelemetryProvider from "@/components/telemetry-provider";
 
@@ -19,11 +20,12 @@ interface RootLayoutProps {
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
     <html lang="es">
-      <body>
+      <body className="flex min-h-dvh flex-col">
         <TelemetryProvider />
         <AuthGuard>
           <BackofficeNavigation />
           {children}
+          <BackofficeFooter />
         </AuthGuard>
       </body>
     </html>

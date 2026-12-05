@@ -129,7 +129,7 @@ export default function TelemetryReportView({
                 <td className={cellClass}>{numberFormatter.format(row.events)}</td>
                 <td className={cellClass}>
                   <progress
-                    className="h-2 w-full"
+                    className="h-2.5 w-full appearance-none overflow-hidden rounded-full bg-orange-100 [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-orange-100 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-orange-300 [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-orange-300"
                     value={row.events}
                     max={maxEvents}
                     aria-label={`${row.events} eventos ${row.event_type} el ${row.date}`}
