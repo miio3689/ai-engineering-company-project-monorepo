@@ -194,6 +194,7 @@ export default function CandidateDetailManager({
   return (
     <main className="page-shell">
       <header className="page-header">
+        <p className="page-eyebrow">Brasaland · Talento</p>
         <h1 className="page-title">{candidate.name}</h1>
         <p className="page-subtitle">Detalle de candidatura</p>
       </header>

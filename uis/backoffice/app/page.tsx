@@ -121,6 +121,7 @@ export default async function CandidatesPage({ searchParams }: CandidatesPagePro
   return (
     <main className="page-shell">
       <header className="page-header">
+        <p className="page-eyebrow">Brasaland · Talento</p>
         <h1 className="page-title">Listado de candidaturas</h1>
         <p className="page-subtitle">Gestiona y filtra candidaturas del pipeline de seleccion.</p>
         <Link className="candidate-link" href="/incidents">
