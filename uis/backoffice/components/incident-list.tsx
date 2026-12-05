@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { useIncidentList } from "@/hooks/use-incidents";
 import {
   IncidentServiceError,
@@ -20,15 +21,10 @@ import {
   type IncidentStatus,
 } from "@/types/incident";
 
-const incidentDateFormatter = new Intl.DateTimeFormat("es-CO", {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-function displayDate(value: string): string {
+function displayDate(value: string, locale: string): string {
   const date = new Date(value ?? "");
   if (Number.isNaN(date.getTime())) return "Fecha no disponible";
-  return incidentDateFormatter.format(date);
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
 function StatusAction({
@@ -40,16 +36,17 @@ function StatusAction({
   disabled: boolean;
   onChange: (status: IncidentStatus) => void;
 }) {
+  const { t, localize } = useLanguage();
   const [selected, setSelected] = useState("");
   const options = INCIDENT_STATUS_TRANSITIONS[incident.status] ?? [];
 
   if (options.length === 0) {
-    return <p className="text-sm text-gray-600">Estado final</p>;
+    return <p className="text-sm text-gray-600">{t.incidents.list.finalStatus}</p>;
   }
 
   return (
     <label className="grid min-w-0 gap-2 font-semibold" htmlFor={`incident-status-${incident.id}`}>
-      Cambiar estado
+      {t.incidents.list.changeStatus}
       <select
         id={`incident-status-${incident.id}`}
         value={selected}
@@ -61,10 +58,10 @@ function StatusAction({
         }}
         className="min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:opacity-60"
       >
-        <option value="">Selecciona una acción</option>
+        <option value="">{t.incidents.list.selectAction}</option>
         {options.map((status) => (
           <option key={status} value={status}>
-            {getIncidentOptionLabel(INCIDENT_STATUSES, status)}
+            {localize(getIncidentOptionLabel(INCIDENT_STATUSES, status))}
           </option>
         ))}
       </select>
@@ -103,6 +100,9 @@ function IncidentCardSkeleton() {
 }
 
 export default function IncidentList() {
+  const { t, localize, locale } = useLanguage();
+  const m = t.incidents.list;
+  const dateLocale = locale("es-CO");
   const [status, setStatus] = useState<IncidentStatus | "">("");
   const [origin, setOrigin] = useState<IncidentOrigin | "">("");
   const [branch, setBranch] = useState<IncidentBranch | "">("");
@@ -119,9 +119,9 @@ export default function IncidentList() {
   const preparedIncidents = useMemo(
     () => incidents.map((incident) => ({
       incident,
-      formattedDate: displayDate(incident.created_at),
+      formattedDate: displayDate(incident.created_at, dateLocale),
     })),
-    [incidents],
+    [incidents, dateLocale],
   );
 
   async function changeStatus(incident: Incident, nextStatus: IncidentStatus) {
@@ -157,7 +157,7 @@ export default function IncidentList() {
     <section className="grid min-w-0 gap-4" aria-labelledby="incident-list-title">
       <div className="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 sm:grid-cols-3 sm:p-6">
         <label className="grid gap-2 font-semibold" htmlFor="filter-incident-status">
-          Estado
+          {t.incidents.status}
           <select
             id="filter-incident-status"
             value={status}
@@ -166,14 +166,14 @@ export default function IncidentList() {
             )}
             className="min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
           >
-            <option value="">Todos los estados</option>
+            <option value="">{m.allStatuses}</option>
             {INCIDENT_STATUSES.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{localize(label)}</option>
             ))}
           </select>
         </label>
         <label className="grid gap-2 font-semibold" htmlFor="filter-incident-origin">
-          Origen
+          {t.incidents.origin}
           <select
             id="filter-incident-origin"
             value={origin}
@@ -182,14 +182,14 @@ export default function IncidentList() {
             )}
             className="min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
           >
-            <option value="">Todos los orígenes</option>
+            <option value="">{m.allOrigins}</option>
             {INCIDENT_ORIGINS.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{localize(label)}</option>
             ))}
           </select>
         </label>
         <label className="grid gap-2 font-semibold" htmlFor="filter-incident-branch">
-          Sede
+          {t.incidents.branch}
           <select
             id="filter-incident-branch"
             value={branch}
@@ -198,9 +198,9 @@ export default function IncidentList() {
             )}
             className="min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700"
           >
-            <option value="">Todas las sedes</option>
+            <option value="">{m.allBranches}</option>
             {INCIDENT_BRANCHES.map(({ value, label }) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{localize(label)}</option>
             ))}
           </select>
         </label>
@@ -213,14 +213,14 @@ export default function IncidentList() {
       >
         <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="incident-list-title" className="text-xl font-bold">
-            Incidencias
+            {m.title}
           </h2>
           <p role="status" className="text-sm text-gray-600">
             {loading
-              ? "Cargando incidencias…"
+              ? m.loading
               : error
-                ? "No se pudo cargar el listado."
-                : `${incidents.length} incidencias`}
+                ? m.loadFailed
+                : m.count(incidents.length)}
           </p>
         </div>
 
@@ -233,21 +233,21 @@ export default function IncidentList() {
         )}
         {!loading && error && (
           <div role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">
-            <p>{error}</p>
+            <p>{localize(error)}</p>
             <button
               type="button"
               onClick={retry}
               className="mt-3 min-h-11 rounded-lg border border-red-700 px-4 font-semibold underline focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Reintentar
+              {t.incidents.retry}
             </button>
           </div>
         )}
         {!loading && !error && incidents.length === 0 && (
           <p className="rounded-lg bg-gray-50 p-4 text-gray-700">
             {hasFilters
-              ? "Ninguna incidencia coincide con los filtros seleccionados."
-              : "Todavía no hay incidencias registradas."}
+              ? m.noMatches
+              : m.empty}
           </p>
         )}
 
@@ -258,30 +258,30 @@ export default function IncidentList() {
                 <article className="grid min-w-0 gap-4 rounded-xl border border-gray-200 p-4 sm:p-5">
                   <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h3 className="break-words text-lg font-bold">{incident.title ?? "Título no disponible"}</h3>
-                      <p className="mt-2 break-words text-gray-700">{incident.description ?? "Descripción no disponible"}</p>
+                      <h3 className="break-words text-lg font-bold">{incident.title ?? m.titleUnavailable}</h3>
+                      <p className="mt-2 break-words text-gray-700">{incident.description ?? m.descriptionUnavailable}</p>
                     </div>
                     <span className="inline-flex min-h-8 shrink-0 items-center rounded-full bg-orange-100 px-3 py-1 text-sm font-semibold text-orange-950">
-                      {getIncidentOptionLabel(INCIDENT_STATUSES, incident.status)}
+                      {localize(getIncidentOptionLabel(INCIDENT_STATUSES, incident.status))}
                     </span>
                   </header>
 
                   <dl className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
-                      <dt className="text-sm font-semibold text-gray-600">Categoría</dt>
-                      <dd className="break-words">{getIncidentOptionLabel(INCIDENT_CATEGORIES, incident.category)}</dd>
+                      <dt className="text-sm font-semibold text-gray-600">{t.incidents.category}</dt>
+                      <dd className="break-words">{localize(getIncidentOptionLabel(INCIDENT_CATEGORIES, incident.category))}</dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-sm font-semibold text-gray-600">Origen</dt>
-                      <dd>{getIncidentOptionLabel(INCIDENT_ORIGINS, incident.origin)}</dd>
+                      <dt className="text-sm font-semibold text-gray-600">{t.incidents.origin}</dt>
+                      <dd>{localize(getIncidentOptionLabel(INCIDENT_ORIGINS, incident.origin))}</dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-sm font-semibold text-gray-600">Sede</dt>
-                      <dd className="break-words">{getIncidentOptionLabel(INCIDENT_BRANCHES, incident.branch)}</dd>
+                      <dt className="text-sm font-semibold text-gray-600">{t.incidents.branch}</dt>
+                      <dd className="break-words">{localize(getIncidentOptionLabel(INCIDENT_BRANCHES, incident.branch))}</dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-sm font-semibold text-gray-600">Fecha de registro</dt>
-                      <dd>{formattedDate}</dd>
+                      <dt className="text-sm font-semibold text-gray-600">{m.createdAt}</dt>
+                      <dd>{localize(formattedDate)}</dd>
                     </div>
                   </dl>
 
@@ -293,13 +293,13 @@ export default function IncidentList() {
                     />
                     {pendingIds.has(incident.id) && (
                       <p role="status" className="text-sm text-gray-700">
-                        Actualizando estado…
+                        {m.updatingStatus}
                       </p>
                     )}
                   </div>
                   {rowErrors[incident.id] && (
                     <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-3 text-red-900">
-                      {rowErrors[incident.id]}
+                      {localize(rowErrors[incident.id])}
                     </p>
                   )}
                 </article>

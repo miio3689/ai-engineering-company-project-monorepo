@@ -1,9 +1,10 @@
 import Link from "next/link";
 
 import CandidateListFilters from "@/components/candidate-list-filters";
+import CandidateResults from "@/components/candidate-results";
 import CreateCandidateForm from "@/components/create-candidate-form";
 import PageLoadError from "@/components/page-load-error";
-import { getStageLabel, getStatusLabel } from "@/lib/candidate-labels";
+import T from "@/components/t";
 import { fetchCandidates } from "@/services/api";
 import type { Candidate, CandidateStage, CandidateStatus } from "@/types/models";
 
@@ -102,10 +103,10 @@ export default async function CandidatesPage({ searchParams }: CandidatesPagePro
   } catch {
     return (
       <PageLoadError
-        title="No se pudieron cargar las candidaturas"
-        message="El servicio no está disponible. Inténtalo de nuevo o consulta otra sección."
+        title={<T k="candidates.loadErrorTitle" />}
+        message={<T k="candidates.loadErrorMessage" />}
         exitHref="/incidents"
-        exitLabel="Ir al análisis de incidencias"
+        exitLabel={<T k="candidates.loadErrorExit" />}
       />
     );
   }
@@ -121,14 +122,14 @@ export default async function CandidatesPage({ searchParams }: CandidatesPagePro
   return (
     <main className="page-shell">
       <header className="page-header">
-        <p className="page-eyebrow">Brasaland · Talento</p>
-        <h1 className="page-title">Listado de candidaturas</h1>
-        <p className="page-subtitle">Gestiona y filtra candidaturas del pipeline de seleccion.</p>
+        <p className="page-eyebrow"><T k="candidates.eyebrow" /></p>
+        <h1 className="page-title"><T k="candidates.listTitle" /></h1>
+        <p className="page-subtitle"><T k="candidates.listSubtitle" /></p>
         <Link className="candidate-link" href="/incidents">
-          Análisis de incidencias
+          <T k="candidates.incidentAnalysisLink" />
         </Link>
         <Link className="candidate-link" href="/suppliers">
-          Directorio de proveedores
+          <T k="candidates.supplierDirectoryLink" />
         </Link>
       </header>
 
@@ -142,36 +143,7 @@ export default async function CandidatesPage({ searchParams }: CandidatesPagePro
 
       <CreateCandidateForm />
 
-      {filteredCandidates.length === 0 ? (
-        <section className="empty-state" aria-live="polite">
-          <h2>Sin resultados</h2>
-          <p>No hay candidaturas que coincidan con los filtros actuales.</p>
-        </section>
-      ) : (
-        <ul className="candidate-grid" aria-live="polite">
-          {filteredCandidates.map((candidate) => (
-            <li key={candidate.id} className="candidate-card">
-              <h2 className="candidate-name">
-                <Link className="candidate-link" href={`/candidates/${candidate.id}${currentQuery}`}>
-                  {candidate.name}
-                </Link>
-              </h2>
-              <p><strong>Puesto:</strong> {candidate.position}</p>
-              <p><strong>Estado:</strong> {getStatusLabel(candidate.status)}</p>
-              <p><strong>Etapa:</strong> {getStageLabel(candidate.stage)}</p>
-              <div className="candidate-actions">
-                <Link
-                  className="link-button"
-                  href={`/candidates/${candidate.id}${currentQuery}#editar-candidatura`}
-                  aria-label={`Editar candidatura de ${candidate.name}`}
-                >
-                  Editar
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <CandidateResults candidates={filteredCandidates} currentQuery={currentQuery} />
     </main>
   );
 }

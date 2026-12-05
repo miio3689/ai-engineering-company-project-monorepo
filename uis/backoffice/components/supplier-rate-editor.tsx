@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import type { Supplier } from "@/types/supplier";
 
 interface SupplierRateEditorProps {
@@ -23,6 +24,8 @@ export default function SupplierRateEditor({
   onInvalid,
   onSubmit,
 }: SupplierRateEditorProps) {
+  const { t } = useLanguage();
+  const m = t.suppliers.actions;
   const [rate, setRate] = useState(String(supplier.rate_per_unit));
 
   function submitRate(event: FormEvent<HTMLFormElement>) {
@@ -37,13 +40,13 @@ export default function SupplierRateEditor({
 
   return (
     <form noValidate onSubmit={submitRate} className="grid gap-2">
-      <label htmlFor={`supplier-rate-${supplier.id}`}>Nueva tarifa ({supplier.currency})</label>
+      <label htmlFor={`supplier-rate-${supplier.id}`}>{m.newRate(supplier.currency)}</label>
       <input id={`supplier-rate-${supplier.id}`} type="number" step="any" required
         value={rate} onChange={(event) => setRate(event.target.value)} disabled={busy}
         aria-invalid={Boolean(error)} aria-describedby={error ? `supplier-action-error-${supplier.id}` : undefined}
         className="min-h-11 w-full rounded-lg border border-gray-400 px-3 focus-visible:outline-2 focus-visible:outline-offset-2" />
-      <button type="submit" disabled={busy} className={buttonClass}>Guardar tarifa</button>
-      <button type="button" disabled={busy} className={buttonClass} onClick={onCancel}>Cancelar</button>
+      <button type="submit" disabled={busy} className={buttonClass}>{m.saveRate}</button>
+      <button type="button" disabled={busy} className={buttonClass} onClick={onCancel}>{m.cancel}</button>
     </form>
   );
 }

@@ -761,3 +761,17 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
   - Rol `manager` para `POST /rfp/tickets`.
   - Alertas sobre los eventos de guardrails.
 - Fuera de alcance: hay 188 archivos de `node_modules/` de la raíz versionados en git.
+
+## Backoffice bilingüe (ES/EN)
+
+- Selector ES/EN en `uis/backoffice` igual al de la web pública:
+  - La preferencia se guarda en `localStorage` con la clave `brasaland-language`.
+  - El español es el idioma por defecto.
+  - Al cambiar de idioma también cambian `<html lang>` y el `<title>`.
+- Implementación:
+  - `lib/i18n/` contiene el store del idioma (`useSyncExternalStore`) y diccionarios tipados por namespace.
+  - El provider es `components/language-provider.tsx` y el selector, `components/language-switcher.tsx`. El selector está en el menú de escritorio, en el panel móvil y en las páginas públicas.
+  - Los mensajes de servicios, hooks y lib siguen en español: así los tests y la lógica no cambian. `localize()` los traduce solo al mostrarlos.
+  - Los datos de la API no se traducen.
+- Sin cambios en servicios, hooks, tests ni `data-lab/`.
+- Validado: typecheck, lint, todos los `test:*` y `npm run build` correctos. La desarrolladora revisó el resultado en vivo y lo aprobó (2026-12-05).

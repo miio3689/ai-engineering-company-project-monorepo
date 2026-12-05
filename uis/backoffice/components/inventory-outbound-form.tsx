@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useInventoryIngredientStock } from "@/hooks/use-inventory-ingredient-stock";
 import { useInventoryProducts } from "@/hooks/use-inventory-products";
+import { useLanguage } from "@/components/language-provider";
 import { useFlowAbandonment } from "@/hooks/use-flow-abandonment";
 import { useSubmissionLock } from "@/hooks/use-submission-lock";
 import {
@@ -62,17 +63,12 @@ const INITIAL_VALUES: FormValues = {
 
 const fieldClass = "min-h-11 w-full rounded-lg border border-gray-400 bg-white px-3 py-2 text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700";
 
-const quantityFormatter = new Intl.NumberFormat("es-ES", {
-  maximumFractionDigits: 3,
-});
-
-function formatQuantityUnit(quantity: number, unit: string): string {
-  if (unit === "kg") return "kg";
-  if (unit === "litro") return quantity === 1 ? "litro" : "litros";
-  return quantity === 1 ? "unidad" : "unidades";
-}
-
 export default function InventoryOutboundForm() {
+  const { t, localize, locale } = useLanguage();
+  const m = t.inventory.outboundForm;
+  const quantityFormatter = new Intl.NumberFormat(locale("es-ES"), {
+    maximumFractionDigits: 3,
+  });
   const abandonment = useFlowAbandonment("outbound_order");
   const searchParams = useSearchParams();
   const { ingredients, loading, error: ingredientsError, retry } = useInventoryProducts();
@@ -269,7 +265,7 @@ export default function InventoryOutboundForm() {
       aria-labelledby="inventory-outbound-title"
     >
       <h2 id="inventory-outbound-title" className="mb-5 text-xl font-bold">
-        Datos de la salida
+        {m.title}
       </h2>
 
       <form ref={formRef} noValidate onSubmit={submit}>
@@ -278,10 +274,10 @@ export default function InventoryOutboundForm() {
           className="grid gap-5 disabled:opacity-70 sm:grid-cols-2"
           aria-busy={isSubmitting}
         >
-          <legend className="sr-only">Formulario de orden de salida</legend>
+          <legend className="sr-only">{m.legend}</legend>
 
           <div className="grid gap-2 font-semibold">
-            <label htmlFor="ingredientId">Ingrediente *</label>
+            <label htmlFor="ingredientId">{t.inventory.form.ingredient}</label>
             <select
               id="ingredientId"
               name="ingredientId"
@@ -293,7 +289,7 @@ export default function InventoryOutboundForm() {
               aria-invalid={Boolean(fieldErrors.ingredientId)}
               aria-describedby={fieldDescription("ingredientId")}
             >
-              <option value="">Selecciona un ingrediente</option>
+              <option value="">{t.inventory.form.selectIngredient}</option>
               {ingredients.map((ingredient) => (
                 <option key={ingredient.id} value={ingredient.id}>
                   {ingredient.name} ({ingredient.sku})
@@ -302,35 +298,35 @@ export default function InventoryOutboundForm() {
             </select>
             {fieldErrors.ingredientId && (
               <span id="ingredientId-error" className="font-normal text-red-800">
-                {fieldErrors.ingredientId}
+                {localize(fieldErrors.ingredientId)}
               </span>
             )}
             {loading && (
               <span role="status" className="font-normal text-gray-700">
-                Cargando ingredientes...
+                {t.inventory.form.loadingIngredients}
               </span>
             )}
             {ingredientsError && (
               <div role="alert" className="grid gap-2 font-normal text-red-800">
-                <p>{ingredientsError}</p>
+                <p>{localize(ingredientsError)}</p>
                 <button
                   type="button"
                   onClick={retry}
                   className="min-h-11 w-fit rounded border border-red-800 px-3 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  Reintentar
+                  {t.inventory.retry}
                 </button>
               </div>
             )}
             {!loading && !ingredientsError && ingredients.length === 0 && (
               <span role="status" className="font-normal text-gray-700">
-                No hay ingredientes registrados.
+                {t.inventory.form.noIngredients}
               </span>
             )}
           </div>
 
           <label className="grid gap-2 font-semibold" htmlFor="quantity">
-            Cantidad *
+            {t.inventory.form.quantity}
             <input
               id="quantity"
               name="quantity"
@@ -354,18 +350,18 @@ export default function InventoryOutboundForm() {
             )}
             {fieldErrors.quantity && (
               <span id="quantity-error" className="font-normal text-red-800">
-                {fieldErrors.quantity}
+                {localize(fieldErrors.quantity)}
               </span>
             )}
             {quantityApiError && (
               <span id="quantity-api-error" role="alert" className="font-normal text-red-800">
-                {quantityApiError}
+                {localize(quantityApiError)}
               </span>
             )}
           </label>
 
           <label className="grid gap-2 font-semibold" htmlFor="reason">
-            Motivo *
+            {m.reason}
             <select
               id="reason"
               name="reason"
@@ -380,19 +376,19 @@ export default function InventoryOutboundForm() {
               aria-describedby={fieldDescription("reason")}
             >
               {REASONS.map(({ value, label }) => (
-                <option key={value} value={value}>{label}</option>
+                <option key={value} value={value}>{localize(label)}</option>
               ))}
             </select>
             {fieldErrors.reason && (
               <span id="reason-error" className="font-normal text-red-800">
-                {fieldErrors.reason}
+                {localize(fieldErrors.reason)}
               </span>
             )}
           </label>
 
           {values.reason === "waste" && (
             <label className="grid gap-2 font-semibold" htmlFor="wasteReason">
-              Motivo de la merma *
+              {m.wasteReason}
               <select
                 id="wasteReason"
                 name="wasteReason"
@@ -407,21 +403,21 @@ export default function InventoryOutboundForm() {
                 aria-invalid={Boolean(fieldErrors.wasteReason)}
                 aria-describedby={fieldDescription("wasteReason")}
               >
-                <option value="">Selecciona el motivo de la merma</option>
-                <option value="expired">Vencido</option>
-                <option value="kitchen_error">Error de cocina</option>
-                <option value="theft_suspected">Pérdida o robo sospechoso</option>
+                <option value="">{m.selectWasteReason}</option>
+                <option value="expired">{m.expired}</option>
+                <option value="kitchen_error">{m.kitchenError}</option>
+                <option value="theft_suspected">{m.theft}</option>
               </select>
               {fieldErrors.wasteReason && (
                 <span id="wasteReason-error" className="font-normal text-red-800">
-                  {fieldErrors.wasteReason}
+                  {localize(fieldErrors.wasteReason)}
                 </span>
               )}
             </label>
           )}
 
           <label className="grid gap-2 font-semibold" htmlFor="locationId">
-            Local *
+            {t.inventory.form.location}
             <select
               id="locationId"
               name="locationId"
@@ -432,59 +428,59 @@ export default function InventoryOutboundForm() {
               aria-invalid={Boolean(fieldErrors.locationId)}
               aria-describedby={fieldDescription("locationId")}
             >
-              <option value="">Selecciona un local</option>
+              <option value="">{t.inventory.form.selectLocation}</option>
               {LOCATION_IDS.map((id) => (
-                <option key={id} value={id}>Local {id}</option>
+                <option key={id} value={id}>{t.inventory.locationLabel(id)}</option>
               ))}
             </select>
             {fieldErrors.locationId && (
               <span id="locationId-error" className="font-normal text-red-800">
-                {fieldErrors.locationId}
+                {localize(fieldErrors.locationId)}
               </span>
             )}
           </label>
 
           <div className="grid gap-2 rounded-lg border border-gray-200 bg-gray-50 p-4 sm:col-span-2">
-            <h3 className="font-semibold">Stock disponible</h3>
+            <h3 className="font-semibold">{m.availableStock}</h3>
             {!selectedIngredient && (
               <p role="status" className="text-gray-700">
-                Selecciona un ingrediente para ver su stock
+                {m.selectIngredientForStock}
               </p>
             )}
             {selectedIngredient && selectedLocationId === null && (
               <p role="status" className="text-gray-700">
-                Selecciona un local para ver su stock en ese local
+                {m.selectLocationForStock}
               </p>
             )}
             {selectedIngredient && selectedLocationId !== null && stock.loading && (
-              <p role="status" className="text-gray-700">Consultando stock…</p>
+              <p role="status" className="text-gray-700">{m.checkingStock}</p>
             )}
             {selectedIngredient && selectedLocationId !== null && stock.error && (
               <div role="alert" className="grid gap-2 text-red-900">
-                <p>{stock.error}</p>
+                <p>{localize(stock.error)}</p>
                 <button
                   type="button"
                   onClick={stock.refresh}
                   className="min-h-11 w-fit rounded border border-red-800 px-3 font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
-                  Reintentar
+                  {t.inventory.retry}
                 </button>
               </div>
             )}
             {selectedIngredient && stock.ingredient && localStock !== null && stockPresentation && (
               <p className="flex flex-wrap items-center gap-3 text-gray-800">
                 <span>
-                  Stock disponible en el Local {selectedLocationId}: {quantityFormatter.format(localStock)} {stock.ingredient.unit}
+                  {m.stockAt(selectedLocationId, `${quantityFormatter.format(localStock)} ${stock.ingredient.unit}`)}
                 </span>
                 <span className={`inline-flex items-center gap-2 rounded px-2.5 py-1 text-sm font-semibold ${stockPresentation.className}`}>
                   <span aria-hidden="true">{stockPresentation.symbol}</span>
-                  {stockPresentation.label}
+                  {localize(stockPresentation.label)}
                 </span>
               </p>
             )}
             {showStockWarning && stock.ingredient && (
               <p aria-live="polite" className="text-sm font-semibold text-amber-950">
-                La cantidad supera el stock disponible en el Local {selectedLocationId} ({quantityFormatter.format(localStock ?? 0)} {stock.ingredient.unit}). La salida será rechazada.
+                {m.overStock(selectedLocationId, `${quantityFormatter.format(localStock ?? 0)} ${stock.ingredient.unit}`)}
               </p>
             )}
           </div>
@@ -495,11 +491,11 @@ export default function InventoryOutboundForm() {
               disabled={isSubmitting || loading || Boolean(ingredientsError) || ingredients.length === 0}
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-orange-700 px-5 font-semibold text-white hover:bg-orange-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {isSubmitting ? "Registrando salida…" : "Registrar salida"}
+              {isSubmitting ? m.submitting : t.inventory.registerOutbound}
             </button>
             {isSubmitting && (
               <span role="status" className="text-sm text-gray-700">
-                Enviando los datos...
+                {t.inventory.form.sending}
               </span>
             )}
           </div>
@@ -507,23 +503,29 @@ export default function InventoryOutboundForm() {
 
         {error && (
           <p role="alert" className="mt-5 rounded-lg border border-red-300 bg-red-50 p-4 text-red-900">
-            {error}
+            {localize(error)}
           </p>
         )}
         {success && (
           <p role="status" className="mt-5 grid gap-2 rounded-lg border border-green-300 bg-green-50 p-4 text-green-950">
             <span>
-              Salida registrada: {quantityFormatter.format(success.quantity)} {formatQuantityUnit(success.quantity, success.unit)} de {success.ingredientName} ({EXIT_REASON_LABELS[success.reason]}, Local {success.locationId}). Stock disponible ahora en el Local {success.locationId}: {stock.loading
-                ? "Consultando..."
-                : successLocalStock !== null && stock.ingredient
-                  ? `${quantityFormatter.format(successLocalStock)} ${stock.ingredient.unit}`
-                  : "no disponible"}.
+              {m.success(
+                `${quantityFormatter.format(success.quantity)} ${t.inventory.unitWord(success.unit, success.quantity)}`,
+                success.ingredientName,
+                localize(EXIT_REASON_LABELS[success.reason]),
+                success.locationId,
+                stock.loading
+                  ? m.checking
+                  : successLocalStock !== null && stock.ingredient
+                    ? `${quantityFormatter.format(successLocalStock)} ${stock.ingredient.unit}`
+                    : m.unavailable,
+              )}
             </span>
             <Link
               href="/inventory/orders"
               className="w-fit font-semibold underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
             >
-              Ver historial
+              {m.viewHistory}
             </Link>
           </p>
         )}

@@ -3,22 +3,30 @@
 import dynamic from "next/dynamic";
 import { useState } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { track } from "@/services/telemetry";
 import { updateSupplierRate, updateSupplierStatus } from "@/services/suppliers";
 import { SupplierStatus, type Supplier } from "@/types/supplier";
 
-const SupplierRateEditor = dynamic(() => import("@/components/supplier-rate-editor"), {
-  loading: () => (
+function SupplierRateEditorLoading() {
+  const { t } = useLanguage();
+  return (
     <div className="grid min-h-[11.25rem] min-w-48 content-start gap-2" role="status" aria-busy="true">
-      <span className="sr-only">Cargando editor de tarifa…</span>
+      <span className="sr-only">{t.suppliers.actions.loadingEditor}</span>
     </div>
-  ),
+  );
+}
+
+const SupplierRateEditor = dynamic(() => import("@/components/supplier-rate-editor"), {
+  loading: SupplierRateEditorLoading,
 });
 
 export default function SupplierActions({ supplier, onSaved }: {
   supplier: Supplier;
   onSaved: (supplier: Supplier) => void;
 }) {
+  const { t, localize } = useLanguage();
+  const m = t.suppliers.actions;
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,19 +80,19 @@ export default function SupplierActions({ supplier, onSaved }: {
         />
       ) : (
         <button type="button" disabled={busy} className={buttonClass}
-          aria-label={`Editar tarifa de ${supplier.name}`}
+          aria-label={m.editRateAria(supplier.name)}
           onClick={() => { setEditing(true); setError(null); setSuccess(null); }}>
-          Editar tarifa
+          {m.editRate}
         </button>
       )}
       <button type="button" disabled={busy} className={buttonClass}
-        aria-label={`${supplier.status === SupplierStatus.Active ? "Suspender" : "Activar"} a ${supplier.name}`}
+        aria-label={supplier.status === SupplierStatus.Active ? m.suspendAria(supplier.name) : m.activateAria(supplier.name)}
         onClick={() => {
           // Irreversible action (BRIEFING NIST §5): explicit human confirmation naming the supplier.
           const suspending = supplier.status === SupplierStatus.Active;
           const question = suspending
-            ? `¿Seguro que quieres suspender a ${supplier.name}? Dejará de recibir pedidos hasta que se reactive.`
-            : `¿Seguro que quieres activar a ${supplier.name}? Volverá a poder recibir pedidos.`;
+            ? m.confirmSuspend(supplier.name)
+            : m.confirmActivate(supplier.name);
           if (!window.confirm(question)) {
             setError(null);
             setSuccess("Cambio cancelado: el proveedor no se ha modificado.");
@@ -95,11 +103,11 @@ export default function SupplierActions({ supplier, onSaved }: {
             suspending ? "Proveedor suspendido." : "Proveedor activado.",
           );
         }}>
-        {supplier.status === SupplierStatus.Active ? "Suspender" : "Activar"}
+        {supplier.status === SupplierStatus.Active ? m.suspend : m.activate}
       </button>
-      {busy && <p role="status">Guardando…</p>}
-      {error && <p id={`supplier-action-error-${supplier.id}`} role="alert" className="text-sm text-red-800">{error}</p>}
-      {success && <p role="status" className="text-sm text-green-900">{success}</p>}
+      {busy && <p role="status">{m.saving}</p>}
+      {error && <p id={`supplier-action-error-${supplier.id}`} role="alert" className="text-sm text-red-800">{localize(error)}</p>}
+      {success && <p role="status" className="text-sm text-green-900">{localize(success)}</p>}
     </div>
   );
 }

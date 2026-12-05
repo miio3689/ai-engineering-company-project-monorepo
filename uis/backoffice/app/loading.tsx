@@ -1,8 +1,10 @@
+import T from "@/components/t";
+
 export default function Loading() {
   return (
     <main>
-      <h1>Candidaturas</h1>
-      <p>Cargando informacion...</p>
+      <h1><T k="shell.loading.title" /></h1>
+      <p><T k="shell.loading.body" /></p>
     </main>
   );
 }

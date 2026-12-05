@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
+import { useLanguage } from "@/components/language-provider";
 import { ACCESS_TOKEN_KEY } from "@/services/api-client";
 
 type SessionState = "checking" | "authenticated" | "anonymous" | "unavailable";
@@ -39,6 +40,7 @@ function subscribe(onChange: () => void) {
 
 function ProtectedContent({ children }: { children: ReactNode }) {
   const router = useRouter();
+  const { t } = useLanguage();
   const session = useSyncExternalStore(subscribe, getSessionSnapshot, getServerSnapshot);
 
   useEffect(() => {
@@ -48,14 +50,14 @@ function ProtectedContent({ children }: { children: ReactNode }) {
   if (session === "unavailable") {
     return (
       <main className="mx-auto my-10 grid w-[92%] max-w-lg gap-4 rounded-xl bg-white p-6 text-gray-800">
-        <p role="alert">No se puede comprobar la sesión. Permite el almacenamiento local en tu navegador y vuelve a intentarlo.</p>
-        <Link href="/login" className="rounded underline focus-visible:outline-2 focus-visible:outline-offset-4">Ir a iniciar sesión</Link>
+        <p role="alert">{t.shell.guard.unavailable}</p>
+        <Link href="/login" className="rounded underline focus-visible:outline-2 focus-visible:outline-offset-4">{t.shell.guard.goToLogin}</Link>
       </main>
     );
   }
 
   if (session !== "authenticated") {
-    return <p role="status" className="mx-auto my-10 w-[92%] max-w-lg text-gray-800">Comprobando sesión…</p>;
+    return <p role="status" className="mx-auto my-10 w-[92%] max-w-lg text-gray-800">{t.shell.guard.checking}</p>;
   }
 
   return children;

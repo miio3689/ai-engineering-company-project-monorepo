@@ -3,20 +3,24 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const sections = [
-  { href: "/inventory/products", label: "Productos" },
-  { href: "/inventory/orders/inbound", label: "Registrar entrada" },
-  { href: "/inventory/orders/outbound", label: "Registrar salida" },
-  { href: "/inventory/orders", label: "Historial de órdenes" },
+import { useLanguage } from "@/components/language-provider";
+
+const sections: { href: string; label: "products" | "inbound" | "outbound" | "orders" }[] = [
+  { href: "/inventory/products", label: "products" },
+  { href: "/inventory/orders/inbound", label: "inbound" },
+  { href: "/inventory/orders/outbound", label: "outbound" },
+  { href: "/inventory/orders", label: "orders" },
 ];
 
 export default function InventoryNavigation() {
   const pathname = usePathname();
+  const { t } = useLanguage();
+  const m = t.inventory.nav;
 
   return (
     <nav
       className="flex flex-wrap gap-2"
-      aria-label="Navegación del inventario"
+      aria-label={m.aria}
     >
       {sections.map(({ href, label }) => (
         <Link
@@ -29,7 +33,7 @@ export default function InventoryNavigation() {
               : "border-gray-300 bg-white text-gray-800 hover:bg-orange-50"
           }`}
         >
-          {label}
+          {m[label]}
         </Link>
       ))}
     </nav>

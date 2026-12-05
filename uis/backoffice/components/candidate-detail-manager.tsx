@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
+import { useLanguage } from "@/components/language-provider";
 import { getStageLabel, getStatusLabel } from "@/lib/candidate-labels";
 import { validateCandidateForm, type CandidateFormErrors, type CandidateFormValues } from "@/lib/candidate-form-validation";
 import {
@@ -49,6 +50,8 @@ export default function CandidateDetailManager({
   notes: initialNotes,
   backHref,
 }: CandidateDetailManagerProps) {
+  const { t, localize, locale } = useLanguage();
+  const m = t.candidates;
   const [candidate, setCandidate] = useState<Candidate>(initialCandidate);
   const [notes, setNotes] = useState<CandidateNote[]>(initialNotes);
   const [statusDraft, setStatusDraft] = useState<CandidateStatus>(initialCandidate.status);
@@ -194,21 +197,21 @@ export default function CandidateDetailManager({
   return (
     <main className="page-shell">
       <header className="page-header">
-        <p className="page-eyebrow">Brasaland · Talento</p>
-        <h1 className="page-title">{candidate.name}</h1>
-        <p className="page-subtitle">Detalle de candidatura</p>
+        <p className="page-eyebrow">{m.eyebrow}</p>
+        <h1 className="page-title">{localize(candidate.name)}</h1>
+        <p className="page-subtitle">{m.detail.subtitle}</p>
       </header>
 
       <section className="candidate-card">
-        <p><strong>Puesto:</strong> {candidate.position}</p>
-        <p><strong>Email:</strong> {candidate.email}</p>
-        <p><strong>Telefono:</strong> {candidate.phone}</p>
-        <p><strong>Estado:</strong> {getStatusLabel(candidate.status)}</p>
-        <p><strong>Etapa:</strong> {getStageLabel(candidate.stage)}</p>
+        <p><strong>{m.position}</strong> {localize(candidate.position)}</p>
+        <p><strong>{m.emailLabel}</strong> {candidate.email}</p>
+        <p><strong>{m.phoneLabel}</strong> {candidate.phone}</p>
+        <p><strong>{m.status}</strong> {localize(getStatusLabel(candidate.status))}</p>
+        <p><strong>{m.stage}</strong> {localize(getStageLabel(candidate.stage))}</p>
       </section>
 
-      <section className="form-panel" aria-label="Actualizar estado">
-        <h2>Actualizar estado</h2>
+      <section className="form-panel" aria-label={m.detail.updateStatus}>
+        <h2>{m.detail.updateStatus}</h2>
         <form className="inline-form" onSubmit={onUpdateStatus}>
           <select
             value={statusDraft}
@@ -218,20 +221,20 @@ export default function CandidateDetailManager({
           >
             {STATUS_OPTIONS.map((status) => (
               <option key={status} value={status}>
-                {getStatusLabel(status)}
+                {localize(getStatusLabel(status))}
               </option>
             ))}
           </select>
           <button type="submit" className="primary-button" disabled={statusLoading}>
-            {statusLoading ? "Guardando..." : "Guardar estado"}
+            {statusLoading ? m.form.saving : m.detail.saveStatus}
           </button>
         </form>
-        {statusError && <p className="feedback-error" role="alert">{statusError}</p>}
-        {statusSuccess && <p className="feedback-success" role="status">{statusSuccess}</p>}
+        {statusError && <p className="feedback-error" role="alert">{localize(statusError)}</p>}
+        {statusSuccess && <p className="feedback-success" role="status">{localize(statusSuccess)}</p>}
       </section>
 
-      <section className="form-panel" aria-label="Actualizar etapa">
-        <h2>Actualizar etapa</h2>
+      <section className="form-panel" aria-label={m.detail.updateStage}>
+        <h2>{m.detail.updateStage}</h2>
         <form className="inline-form" onSubmit={onUpdateStage}>
           <select
             value={stageDraft}
@@ -241,22 +244,22 @@ export default function CandidateDetailManager({
           >
             {STAGE_OPTIONS.map((stage) => (
               <option key={stage} value={stage}>
-                {getStageLabel(stage)}
+                {localize(getStageLabel(stage))}
               </option>
             ))}
           </select>
           <button type="submit" className="primary-button" disabled={stageLoading}>
-            {stageLoading ? "Guardando..." : "Guardar etapa"}
+            {stageLoading ? m.form.saving : m.detail.saveStage}
           </button>
         </form>
-        {stageError && <p className="feedback-error" role="alert">{stageError}</p>}
-        {stageSuccess && <p className="feedback-success" role="status">{stageSuccess}</p>}
+        {stageError && <p className="feedback-error" role="alert">{localize(stageError)}</p>}
+        {stageSuccess && <p className="feedback-success" role="status">{localize(stageSuccess)}</p>}
       </section>
 
-      <section className="form-panel" aria-label="Notas internas">
-        <h2>Notas internas</h2>
+      <section className="form-panel" aria-label={m.detail.notes}>
+        <h2>{m.detail.notes}</h2>
         <form className="notes-form" onSubmit={onAddNote}>
-          <label htmlFor="new-note">Nueva nota</label>
+          <label htmlFor="new-note">{m.detail.newNote}</label>
           <textarea
             id="new-note"
             value={noteInput}
@@ -266,20 +269,20 @@ export default function CandidateDetailManager({
             rows={4}
           />
           <button type="submit" className="primary-button" disabled={noteLoading}>
-            {noteLoading ? "Guardando..." : "Anadir nota"}
+            {noteLoading ? m.form.saving : m.detail.addNote}
           </button>
         </form>
-        {noteError && <p className="feedback-error" role="alert">{noteError}</p>}
-        {noteSuccess && <p className="feedback-success" role="status">{noteSuccess}</p>}
+        {noteError && <p className="feedback-error" role="alert">{localize(noteError)}</p>}
+        {noteSuccess && <p className="feedback-success" role="status">{localize(noteSuccess)}</p>}
 
         {notes.length === 0 ? (
-          <p>No hay notas para esta candidatura.</p>
+          <p>{m.detail.noNotes}</p>
         ) : (
           <ul className="notes-list">
             {notes.map((note) => (
               <li key={note.id} className="note-item">
                 <p>{note.content}</p>
-                <small>{new Date(note.createdAt).toLocaleString("es-ES")}</small>
+                <small>{new Date(note.createdAt).toLocaleString(locale("es-ES"))}</small>
                 <button
                   type="button"
                   className="danger-button"
@@ -288,7 +291,7 @@ export default function CandidateDetailManager({
                   }}
                   disabled={noteLoading}
                 >
-                  Eliminar
+                  {m.detail.delete}
                 </button>
               </li>
             ))}
@@ -296,11 +299,11 @@ export default function CandidateDetailManager({
         )}
       </section>
 
-      <section id="editar-candidatura" className="form-panel" aria-label="Editar candidatura">
-        <h2>Editar candidatura</h2>
+      <section id="editar-candidatura" className="form-panel" aria-label={m.detail.editTitle}>
+        <h2>{m.detail.editTitle}</h2>
         <form className="form-grid" onSubmit={onEditCandidate} noValidate>
           <label>
-            Nombre completo
+            {m.form.fullName}
             <input
               type="text"
               value={formValues.name}
@@ -310,11 +313,11 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.name)}
             />
-            {formErrors.name && <span className="field-error">{formErrors.name}</span>}
+            {formErrors.name && <span className="field-error">{localize(formErrors.name)}</span>}
           </label>
 
           <label>
-            Email
+            {m.form.email}
             <input
               type="email"
               value={formValues.email}
@@ -324,11 +327,11 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.email)}
             />
-            {formErrors.email && <span className="field-error">{formErrors.email}</span>}
+            {formErrors.email && <span className="field-error">{localize(formErrors.email)}</span>}
           </label>
 
           <label>
-            Telefono
+            {m.form.phone}
             <input
               type="tel"
               value={formValues.phone}
@@ -338,11 +341,11 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.phone)}
             />
-            {formErrors.phone && <span className="field-error">{formErrors.phone}</span>}
+            {formErrors.phone && <span className="field-error">{localize(formErrors.phone)}</span>}
           </label>
 
           <label>
-            Puesto
+            {m.form.position}
             <input
               type="text"
               value={formValues.position}
@@ -352,11 +355,11 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.position)}
             />
-            {formErrors.position && <span className="field-error">{formErrors.position}</span>}
+            {formErrors.position && <span className="field-error">{localize(formErrors.position)}</span>}
           </label>
 
           <label>
-            LinkedIn (opcional)
+            {m.form.linkedin}
             <input
               type="url"
               value={formValues.linkedinUrl}
@@ -366,11 +369,11 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.linkedinUrl)}
             />
-            {formErrors.linkedinUrl && <span className="field-error">{formErrors.linkedinUrl}</span>}
+            {formErrors.linkedinUrl && <span className="field-error">{localize(formErrors.linkedinUrl)}</span>}
           </label>
 
           <label>
-            URL del CV (opcional)
+            {m.form.resumeUrl}
             <input
               type="url"
               value={formValues.resumeUrl}
@@ -380,11 +383,11 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.resumeUrl)}
             />
-            {formErrors.resumeUrl && <span className="field-error">{formErrors.resumeUrl}</span>}
+            {formErrors.resumeUrl && <span className="field-error">{localize(formErrors.resumeUrl)}</span>}
           </label>
 
           <label>
-            Anos de experiencia
+            {m.form.years}
             <input
               type="number"
               min={0}
@@ -397,12 +400,12 @@ export default function CandidateDetailManager({
               aria-invalid={Boolean(formErrors.yearsOfExperience)}
             />
             {formErrors.yearsOfExperience && (
-              <span className="field-error">{formErrors.yearsOfExperience}</span>
+              <span className="field-error">{localize(formErrors.yearsOfExperience)}</span>
             )}
           </label>
 
           <label>
-            Fecha de aplicacion
+            {m.form.appliedAt}
             <input
               type="date"
               value={formValues.appliedAt}
@@ -412,22 +415,22 @@ export default function CandidateDetailManager({
               }}
               aria-invalid={Boolean(formErrors.appliedAt)}
             />
-            {formErrors.appliedAt && <span className="field-error">{formErrors.appliedAt}</span>}
+            {formErrors.appliedAt && <span className="field-error">{localize(formErrors.appliedAt)}</span>}
           </label>
 
           <div className="form-actions full-row">
             <button type="submit" className="primary-button" disabled={editLoading}>
-              {editLoading ? "Guardando..." : "Guardar cambios"}
+              {editLoading ? m.form.saving : m.detail.saveChanges}
             </button>
           </div>
         </form>
-        {editError && <p className="feedback-error" role="alert">{editError}</p>}
-        {editSuccess && <p className="feedback-success" role="status">{editSuccess}</p>}
+        {editError && <p className="feedback-error" role="alert">{localize(editError)}</p>}
+        {editSuccess && <p className="feedback-success" role="status">{localize(editSuccess)}</p>}
       </section>
 
       <nav>
         <Link className="candidate-link" href={backHref}>
-          Volver al listado
+          {m.backToList}
         </Link>
       </nav>
     </main>
