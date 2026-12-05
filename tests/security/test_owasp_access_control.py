@@ -96,7 +96,7 @@ def test_manager_runs_operations_but_only_admin_deletes(client):
 
     assert client.patch(f"/suppliers/{supplier_id}/rate", json={"rate_per_unit": 9.5}, headers=manager).status_code == 200
     assert client.delete(f"/suppliers/{supplier_id}", headers=manager).status_code == 403
-    assert client.delete(f"/suppliers/{supplier_id}", headers=admin).status_code == 204
+    assert client.delete(f"/suppliers/{supplier_id}", params={"confirm": "true"}, headers=admin).status_code == 204
 
 
 def test_user_directory_is_admin_only_and_users_only_read_themselves(client):
