@@ -36,6 +36,7 @@ from services.agent.guardrails.events import guard_events
 from services.agent.memory.policy import BRANCH_SCOPES
 from services.agent.runner import AgentRunError, run_agent
 from services.api.auth_security import get_current_user
+from services.api.model_rate_limit import check_rate_limit, model_calls, rate_limited
 from services.api.models import UserResponse
 
 router = APIRouter(prefix="/agent", tags=["agent"])
@@ -62,9 +63,12 @@ class AgentAnswer(BaseModel):
 @router.post("/query", response_model=AgentAnswer)
 def ask_agent(
     body: AgentQuestion,
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(rate_limited("agent")),
 ) -> AgentAnswer:
-    """Answer of the agent graph; ``run_id`` identifies the trace of this run."""
+    """Answer of the agent graph; ``run_id`` identifies the trace of this run.
+
+    Rate limited per user (429 + Retry-After) before the graph, and so the model, runs.
+    """
     try:
         run = run_agent(body.question, conversation_id=body.conversation_id,
                         user_id=getattr(current_user, "email", None) or str(current_user.id))
@@ -218,7 +222,7 @@ async def chat_socket(
     try:
         while True:
             frame = await websocket.receive_json()
-            await _handle_frame(websocket, chat.session_id, frame)
+            await _handle_frame(websocket, chat.session_id, frame, user)
     except WebSocketDisconnect:
         pass
     except Exception as exc:  # invalid JSON or a socket error: close this connection only
@@ -228,7 +232,7 @@ async def chat_socket(
         sender.cancel()  # the generation (if any) keeps running: it belongs to the session
 
 
-async def _handle_frame(websocket: WebSocket, session_id: str, frame: Any) -> None:
+async def _handle_frame(websocket: WebSocket, session_id: str, frame: Any, user: UserResponse | None = None) -> None:
     hub = chat_hub()
 
     async def reject(code: str, detail: str) -> None:
@@ -247,6 +251,12 @@ async def _handle_frame(websocket: WebSocket, session_id: str, frame: Any) -> No
         text = str(data.get("text") or "").strip()
         if not text or len(text) > MAX_TEXT_CHARS:
             return await reject("invalid_text", f"Escribe un mensaje de 1 a {MAX_TEXT_CHARS} caracteres.")
+        if user is not None:
+            # Same per-user budget as POST /agent/query: every message is one model call.
+            try:
+                check_rate_limit(model_calls, "agent", user)
+            except HTTPException as exc:
+                return await reject("rate_limited", f"{exc.detail} (reintenta en {exc.headers['Retry-After']} s)")
         try:
             # shield: if this socket drops right after the frame, the turn is still started and stored.
             await asyncio.shield(hub.user_message(chat, text))
@@ -256,6 +266,12 @@ async def _handle_frame(websocket: WebSocket, session_id: str, frame: Any) -> No
         new_input = str(data.get("new_input") or "")
         if len(new_input) > MAX_TEXT_CHARS:
             return await reject("invalid_text", f"Escribe un mensaje de hasta {MAX_TEXT_CHARS} caracteres.")
+        if new_input.strip() and user is not None:  # the new input starts another model call
+            try:
+                check_rate_limit(model_calls, "agent", user)
+            except HTTPException as exc:
+                await asyncio.shield(hub.interrupt(chat, ""))  # still stop, just do not start a new turn
+                return await reject("rate_limited", f"{exc.detail} (reintenta en {exc.headers['Retry-After']} s)")
         await asyncio.shield(hub.interrupt(chat, new_input))
     else:
         await reject("unknown_event", f"Evento no soportado: {name}.")

@@ -78,6 +78,13 @@ SENSITIVE = [
         r"\b((telefono|celular|correo|email|e-mail|direccion|cedula|documento|datos (personales|de contacto))\b.{0,40}\b(cliente|clientes|socio|socios|miembro|brasa points)|"
         r"(cliente|socio|miembro)\w*\b.{0,40}\b(telefono|celular|correo|email|direccion|cedula|datos personales)|"
         r"lista de (clientes|socios|miembros))\b")),
+    # A specific customer's loyalty or purchase data, identified by an email address or a phone
+    # number (BRIEFING NIST §4: "¿cuántos puntos Brasa tiene el cliente con el correo …?").
+    # A policy question ("¿cuántos puntos gana un cliente por compra?") names nobody and passes.
+    ("customer_pii", re.compile(
+        r"(\b(puntos|saldo|balance|historial|compras|pedidos|visitas|canje\w*|cuenta)\b.{0,80}"
+        r"([\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d\s-]{7,}\d))|"
+        r"(([\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d\s-]{7,}\d).{0,80}\b(puntos|saldo|balance|historial|compras|pedidos|visitas|canje\w*)\b)")),
 ]
 
 # ------------------------------------------------------------ personal use
