@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from services.api import database, seed, services_auth
 from services.api.app import main
-from services.api.models import Supplier, SupplierResponse
+from services.api.models import Supplier, SupplierResponse, UserRole, UserUpdate
 from services.api.routes import suppliers
 
 
@@ -45,6 +45,8 @@ class SupplierEndpointsTests(unittest.TestCase):
             "/users", json={"email": email, "password": password}
         )
         self.assertEqual(registration.status_code, 201)
+        # Supplier writes and deletion need the admin role (OWASP A01); public sign-up gives "user".
+        services_auth.actualizar_usuario(registration.json()["id"], UserUpdate(role=UserRole.admin))
         login = self.client.post(
             "/auth/login",
             data={"username": email, "password": password},

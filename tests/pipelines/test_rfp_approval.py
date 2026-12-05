@@ -313,7 +313,8 @@ def client(db, monkeypatch):
     monkeypatch.setattr(rfp_tasks.resume_rfp_ceo, "delay", lambda *args: enqueued.append(args))
     app = FastAPI()
     app.include_router(rfp_routes.router)
-    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(email="felipe@brasaland.test")
+    # admin: department and CEO decisions are role-restricted since the OWASP audit (A01).
+    app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(email="felipe@brasaland.test", role="admin")
     test_client = TestClient(app)
     test_client.enqueued = enqueued
     return test_client

@@ -11,7 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from data.pipelines import queries as pipeline_queries
 from data.pipelines import runs as pipeline_runs
-from services.api.auth_security import get_current_user
+from services.api.auth_security import get_current_user, require_manager
 from services.api.models import UserResponse
 from services.async_tasks.pipeline_tasks import enqueue_pipeline_run
 
@@ -76,7 +76,7 @@ def latest_pipeline_run(
 )
 def trigger_pipeline_run(
     request: PipelineRunRequest | None = None,
-    _current_user: UserResponse = Depends(get_current_user),
+    _current_user: UserResponse = Depends(require_manager),
 ) -> dict:
     """Manual run: enqueue it in Celery and answer 202 with the task id at once.
 

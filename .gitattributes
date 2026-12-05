@@ -1,2 +1,5 @@
 # Files executed inside Linux containers must keep LF line endings.
 scripts/scheduler/* text eol=lf
+
+# Hardening scripts are copied to and run on the Linux VPS.
+infra/hardening/*.sh text eol=lf

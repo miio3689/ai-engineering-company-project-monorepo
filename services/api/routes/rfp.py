@@ -23,8 +23,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile, s
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from services.api.auth_security import get_current_user
-from services.api.models import UserResponse
+from services.api.auth_security import get_current_user, require_manager
+from services.api.models import UserResponse, UserRole
 
 router = APIRouter(prefix="/rfp", tags=["rfp"])
 logger = logging.getLogger("api.rfp")
@@ -286,12 +286,14 @@ def decide_rfp_section(
     body: ApprovalRequest,
     ticket_id: str = Path(description="ticket en esperando_aprobación"),
     department_id: str = Path(description="department_id del BRIEFING o «ceo»"),
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_manager),
 ) -> dict[str, Any]:
     """Human decision at the approval point. Validated here, then the branch is resumed in the worker."""
     from data.pipelines.rfp_intake import approval_rules as rules
     from data.pipelines.rfp_intake import store
 
+    if department_id == rules.CEO and getattr(current_user.role, "value", current_user.role) != UserRole.admin.value:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Solo un administrador puede registrar la decisión de la CEO.")
     if not TICKET_ID.match(ticket_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Ticket no encontrado.")
     try:

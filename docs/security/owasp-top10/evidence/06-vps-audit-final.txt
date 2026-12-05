@@ -1,0 +1,84 @@
+# Diagnóstico final del VPS (después de las fases 1 y 2 del hardening)
+# Fecha: 2026-12-03T11:55:15Z · VPS 209.38.249.211
+# Comando (como brasaland): sudo bash ~/hardening/00-audit.sh
+# Comprobación funcional: login correcto en https://backoffice.209-38-249-211.sslip.io desde un navegador externo.
+
+== USUARIOS CON SHELL ==
+root
+brasaland
+== GRUPO sudo ==
+brasaland
+== GRUPO docker ==
+(vacío)
+
+== SSH (configuración efectiva) ==
+port 22
+maxauthtries 3
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+x11forwarding no
+allowusers brasaland
+
+== FIREWALL ==
+Status: active
+Default: deny (incoming), allow (outgoing), deny (routed)
+22/tcp                     LIMIT IN    Anywhere                   # SSH (operacion, con limite de intentos)
+80/tcp                     ALLOW IN    Anywhere                   # HTTP -> redirige a HTTPS
+443/tcp                    ALLOW IN    Anywhere                   # HTTPS: API, dashboard SSE/WebSocket y webs
+(+ las mismas reglas en v6)
+
+== PUERTOS EN ESCUCHA ==
+LISTEN   0        128              0.0.0.0:22             0.0.0.0:*      users:(("sshd",pid=594696,fd=3))
+LISTEN   0        4096           127.0.0.1:3000           0.0.0.0:*      users:(("docker-proxy",pid=4016867,fd=8))
+LISTEN   0        4096           127.0.0.1:3001           0.0.0.0:*      users:(("docker-proxy",pid=4016851,fd=8))
+LISTEN   0        4096             0.0.0.0:80             0.0.0.0:*      users:(("docker-proxy",pid=4016984,fd=8))
+LISTEN   0        511            127.0.0.1:18789          0.0.0.0:*      users:(("MainThread",pid=507545,fd=53))
+LISTEN   0        4096           127.0.0.1:8000           0.0.0.0:*      users:(("docker-proxy",pid=4016697,fd=8))
+LISTEN   0        4096           127.0.0.1:6379           0.0.0.0:*      users:(("docker-proxy",pid=4016592,fd=8))
+LISTEN   0        4096           127.0.0.1:6333           0.0.0.0:*      users:(("docker-proxy",pid=4016498,fd=8))
+LISTEN   0        128            127.0.0.1:33967          0.0.0.0:*      users:(("code-661626d0e7",pid=4009944,fd=10))
+LISTEN   0        4096       127.0.0.53%lo:53             0.0.0.0:*      users:(("systemd-resolve",pid=595051,fd=14))
+LISTEN   0        4096             0.0.0.0:443            0.0.0.0:*      users:(("docker-proxy",pid=4017005,fd=8))
+LISTEN   0        128            127.0.0.1:44637          0.0.0.0:*      users:(("code-7debcd0e2a",pid=3494,fd=11))
+LISTEN   0        128                 [::]:22                [::]:*      users:(("sshd",pid=594696,fd=4))
+LISTEN   0        4096                [::]:80                [::]:*      users:(("docker-proxy",pid=4016989,fd=8))
+LISTEN   0        511                [::1]:18789             [::]:*      users:(("MainThread",pid=507545,fd=54))
+LISTEN   0        4096                [::]:443               [::]:*      users:(("docker-proxy",pid=4017009,fd=8))
+
+== DOCKER ==
+brasaland-caddy-1    0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp, 443/udp, 2019/tcp
+brasaland-uis-1      127.0.0.1:3001->3000/tcp, 127.0.0.1:3000->5174/tcp
+brasaland-api-1      127.0.0.1:8000->8000/tcp
+brasaland-redis-1    127.0.0.1:6379->6379/tcp
+brasaland-qdrant-1   127.0.0.1:6333->6333/tcp, 6334/tcp
+# 443/udp y 2019/tcp son puertos que la imagen declara (EXPOSE) pero NO se publican en el host.
+
+== CARPETAS Y PERMISOS ==
+drwxr-xr-x  3 root      root      /srv/brasaland
+drwxr-x--- 22 brasaland brasaland /srv/brasaland/app             código
+drwx------  2 root      root      /etc/brasaland                 configuración sensible
+drwxr-x---  3 root      brasaland /var/log/brasaland             logs (el operador lee, no escribe)
+drwxr-xr-x 20 root      root      /root/ai-engineering-company-project-monorepo   copia antigua, parada (/root es 700)
+drwxr-x---  5 brasaland brasaland /home/brasaland
+drwx------  2 brasaland brasaland /home/brasaland/.ssh
+
+== ARCHIVOS SENSIBLES (solo permisos, nunca contenido) ==
+-rw------- 1 root root       989 /etc/brasaland/brasaland.env
+-rw------- 1 root root       761 /root/ai-engineering-company-project-monorepo/.env
+-rw------- 1 root root      1631 /srv/brasaland/app/services/api/auth.json
+-rw-r--r-- 1 root root      1631 /root/ai-engineering-company-project-monorepo/services/api/auth.json   (copia antigua; inaccesible: /root es 700)
+-rw------- 1 brasaland brasaland 95 /home/brasaland/.ssh/authorized_keys
+-rw-r--r-- 1 root root       255 /etc/ssh/sshd_config.d/00-brasaland-hardening.conf
+
+# Comparación con la línea base (01-vps-baseline-before.txt)
+# | Control                     | Antes                         | Después                                     |
+# | Usuario de operación        | solo root                     | brasaland (sudo, sin grupo docker)          |
+# | Login root por SSH          | permitido                     | denegado                                    |
+# | Login con contraseña        | permitido                     | denegado (solo clave ed25519)               |
+# | Firewall                    | inactivo                      | UFW deny por defecto; 22 limit, 80, 443     |
+# | Escucha en 0.0.0.0          | 22, 3000, 3001, 8000          | 22, 80, 443                                 |
+# | Transporte                  | HTTP                          | HTTPS (Let's Encrypt) + HSTS                |
+# | Código / secretos / logs    | mezclados en /root/...        | /srv/brasaland/app · /etc/brasaland · /var/log/brasaland |
+# | auth.json                   | 644                           | 600 root                                    |

@@ -1,0 +1,41 @@
+# Paso 2 del hardening: SSH solo por clave y sin root directo
+# Fecha: 2026-12-03 · VPS 209.38.249.211
+# Comando (como brasaland): sudo bash ~/hardening/02-harden-ssh.sh
+# Crea /etc/ssh/sshd_config.d/00-brasaland-hardening.conf (gana a 50-cloud-init.conf por orden).
+
+## ANTES (01-vps-baseline-before.txt)
+permitrootlogin yes
+passwordauthentication yes
+
+## Comprobación previa: la clave funciona sin contraseña (evita quedarse fuera)
+PS C:\Users\carla> ssh -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no brasaland@209.38.249.211 "echo CLAVE_OK"
+Enter passphrase for key 'C:\Users\carla/.ssh/id_ed25519':
+CLAVE_OK
+
+## DESPUÉS: pruebas desde Internet (PC del operador)
+PS C:\Users\carla> ssh root@209.38.249.211
+root@209.38.249.211: Permission denied (publickey).
+
+PS C:\Users\carla> ssh -o PubkeyAuthentication=no brasaland@209.38.249.211
+brasaland@209.38.249.211: Permission denied (publickey).
+
+PS C:\Users\carla> ssh brasaland@209.38.249.211
+Enter passphrase for key 'C:\Users\carla/.ssh/id_ed25519':
+Welcome to Ubuntu 22.04.5 LTS (GNU/Linux 5.15.0-185-generic x86_64)
+brasaland@bc-vps-396:~$
+
+## DESPUÉS: configuración efectiva (sudo bash ~/hardening/00-audit.sh)
+port 22
+maxauthtries 3
+permitrootlogin no
+pubkeyauthentication yes
+passwordauthentication no
+kbdinteractiveauthentication no
+x11forwarding no
+allowusers brasaland
+
+# Resultado
+# - root ya no puede entrar por SSH, ni con contraseña ni con clave.
+# - Nadie puede entrar con contraseña: la fuerza bruta de contraseñas por SSH deja de ser posible.
+# - Solo "brasaland" puede iniciar sesión, con su clave ed25519 protegida por passphrase.
+# - Acceso de emergencia: consola web de DigitalOcean (login local, no pasa por sshd).

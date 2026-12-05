@@ -1,4 +1,26 @@
 services:
+  # Única entrada pública (OWASP A02/A05): HTTPS con certificados automáticos de Let's Encrypt,
+  # cabeceras de seguridad y /docs cerrado. API, interfaces, SSE y WebSocket pasan por aquí;
+  # sus puertos solo escuchan en 127.0.0.1 (docker-compose.yml). Ver infra/caddy/Caddyfile.
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on:
+      - api
+      - uis
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      BRASALAND_DOMAIN: ${BRASALAND_DOMAIN:?Define BRASALAND_DOMAIN en el archivo de entorno de producción}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+      - ${BRASALAND_LOG_DIR:-/var/log/brasaland}/caddy:/var/log/caddy
+    networks:
+      - brasaland
+
   api:
     command:
       - uvicorn
@@ -58,3 +80,7 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+volumes:
+  caddy_data:
+  caddy_config:

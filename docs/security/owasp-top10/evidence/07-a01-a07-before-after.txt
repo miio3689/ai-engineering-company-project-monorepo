@@ -1,0 +1,42 @@
+# Corrección crítica A01 (control de acceso) y A07 (fuerza bruta en el login): antes y después
+# Fecha: 2026-12-03 · mismo script, mismo escenario, datos temporales (nada real se toca)
+# Comando:  PYTHONPATH=. uv run python docs/security/owasp-top10/repro_access_control.py
+#   ANTES   = commit 5733db8 (git worktree en HEAD, sin la corrección)
+#   DESPUÉS = rama feature/owasp-top10-audit con la corrección
+# Solo se imprimen códigos de estado y recuentos: ni correos, ni hashes, ni tokens.
+
+===== ANTES (commit 5733db8)
+A01 · cuenta creada por un desconocido con POST /users
+  POST   /users                      -> 201
+  GET    /users (directorio)         -> 200  (2 cuentas expuestas)
+  PATCH  /suppliers/1/rate          -> 200
+  POST   /rfp/.../approvals/ceo       -> 503     (pasó la autorización; solo falló al no haber base de datos de RFP)
+  DELETE /suppliers/1               -> 204
+A07 · 6 contraseñas incorrectas seguidas y después la correcta
+  intentos fallidos                  -> [401, 401, 401, 401, 401, 401]
+  contraseña correcta                -> 200
+
+===== DESPUÉS (working tree)
+A01 · cuenta creada por un desconocido con POST /users
+  POST   /users                      -> 201
+  GET    /users (directorio)         -> 403
+  PATCH  /suppliers/1/rate          -> 403
+  POST   /rfp/.../approvals/ceo       -> 403
+  DELETE /suppliers/1               -> 403
+A07 · 6 contraseñas incorrectas seguidas y después la correcta
+  intentos fallidos                  -> [401, 401, 401, 401, 401, 429]
+  contraseña correcta                -> 429 Retry-After=900
+
+# Tests de regresión (se ejecutan en CI con `pytest tests`):
+#   uv run pytest tests/security -v   -> 10 passed
+#   tests/security/test_owasp_access_control.py
+#     test_self_registered_account_cannot_tamper_with_suppliers
+#     test_manager_runs_operations_but_only_admin_deletes
+#     test_user_directory_is_admin_only_and_users_only_read_themselves
+#     test_privilege_escalation_through_profile_update_is_still_blocked
+#     test_ceo_decision_and_department_approvals_need_a_role
+#     test_inventory_and_pipeline_writes_need_manager
+#     test_login_locks_after_five_wrong_passwords
+#     test_successful_login_resets_the_failure_counter
+#     test_lock_expires_after_the_lock_window
+#     test_old_failures_outside_the_window_do_not_count

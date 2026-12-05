@@ -5,7 +5,7 @@ from threading import Lock
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 
-from ..auth_security import get_current_user
+from ..auth_security import get_current_user, require_admin, require_manager
 from ..database import get_suppliers_table
 from ..models import (
     Supplier,
@@ -22,7 +22,7 @@ _database_lock = Lock()
 @router.post("", response_model=SupplierResponse, status_code=status.HTTP_201_CREATED)
 def create_supplier(
     supplier: Supplier,
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_manager),
 ) -> SupplierResponse:
     record = supplier.model_dump(mode="json")
     record["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -63,7 +63,7 @@ def get_supplier(
 def update_supplier_rate(
     id: int,
     update: SupplierRateUpdate,
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_manager),
 ) -> SupplierResponse:
     with _database_lock, get_suppliers_table() as table:
         record = table.get(doc_id=id)
@@ -81,7 +81,7 @@ def update_supplier_rate(
 def update_supplier_status(
     id: int,
     update: SupplierStatusUpdate,
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_manager),
 ) -> SupplierResponse:
     with _database_lock, get_suppliers_table() as table:
         record = table.get(doc_id=id)
@@ -95,7 +95,7 @@ def update_supplier_status(
 @router.delete("/{id}", response_model=None, status_code=status.HTTP_204_NO_CONTENT)
 def delete_supplier(
     id: int,
-    current_user: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(require_admin),
 ) -> Response:
     """Correct erroneous records; normal procurement operations suspend suppliers."""
     with _database_lock, get_suppliers_table() as table:

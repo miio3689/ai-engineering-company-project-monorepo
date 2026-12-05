@@ -9,6 +9,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from .. import email_service, services_auth
 from ..auth_security import create_access_token, get_current_user
+from ..login_throttle import LoginLocked, login_throttle
 from ..models import (
     AuthMeResponse,
     ChangePasswordRequest,
@@ -75,13 +76,25 @@ def _create_and_send_reset_email(to_email: str) -> None:
 
 @router.post("/login", response_model=TokenResponse)
 def login(form_data: OAuth2PasswordRequestForm = Depends()) -> TokenResponse:
+    # OWASP A07: after too many wrong passwords the account is locked for a while,
+    # before the password is even checked (so the lock cannot be used as an oracle).
+    try:
+        login_throttle.check(form_data.username)
+    except LoginLocked as exc:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Demasiados intentos fallidos. Vuelve a intentarlo más tarde.",
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from None
     user = services_auth.autenticar_usuario(form_data.username, form_data.password)
     if user is None:
+        login_throttle.failure(form_data.username)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales inválidas.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    login_throttle.success(form_data.username)
     return TokenResponse(
         access_token=create_access_token(user),
         token_type="bearer",

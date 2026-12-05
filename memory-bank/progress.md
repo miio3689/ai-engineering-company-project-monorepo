@@ -713,3 +713,24 @@ Hito 4 should extend the current monorepo. Existing milestones should be preserv
   - Interrupción: `generation_interrupted` 0,15 s después, 0 tokens de la respuesta original tras él, trace `interrupted` en `generate_answer` y respuesta nueva sobre Miami Doral.
   - Reconexión con el historial completo.
   - Pendiente: la comprobación manual en el navegador.
+
+## Auditoría OWASP Top 10 (Hito: Auditoría y Corrección de Vulnerabilidades Web)
+
+- Rama `feature/owasp-top10-audit`. Informe: `docs/security/owasp-top10/README.md`. Evidencias: `docs/security/owasp-top10/evidence/01-07`.
+- Hardening del VPS 209.38.249.211 (2026-12-03), verificado en el propio VPS y desde Internet con `infra/hardening/00-04`:
+  - Usuario de operación `brasaland` con sudo y fuera del grupo `docker`; SSH solo por clave ed25519.
+  - `PermitRootLogin no`, `PasswordAuthentication no` y `AllowUsers brasaland`: root y contraseñas se rechazan desde Internet.
+  - UFW con deny por defecto; solo 22 (limit), 80 y 443.
+  - Todos los puertos de Compose publicados en `127.0.0.1` (Docker se salta UFW). Única entrada pública: Caddy con HTTPS de Let's Encrypt (`*.209-38-249-211.sslip.io`), HSTS y cabeceras, `/docs` cerrado y `?token=` fuera de los logs.
+  - Código en `/srv/brasaland/app` (750), secretos en `/etc/brasaland/brasaland.env` (600 root), TinyDB 600 root y logs en `/var/log/brasaland`.
+  - Login en el backoffice por HTTPS comprobado desde un navegador externo.
+- Informe OWASP Top 10:2021 con las 10 categorías para backend, frontend y sistema agéntico, cada una con su estado y evidencia (archivo:línea).
+- Correcciones críticas en el código:
+  - **A01:** roles `user` (solo lectura), `manager` y `admin` con `require_roles` (`services/api/auth_security.py`) en proveedores, usuarios, inventario, aprobaciones de RFP (la CEO solo admin) y reporting. Antes, una cuenta de `/register` podía borrar proveedores o aprobar como la CEO.
+  - **A07:** bloqueo del login durante 15 minutos tras 5 fallos (`services/api/login_throttle.py`, 429 con `Retry-After`).
+  - Evidencia antes y después: `docs/security/owasp-top10/repro_access_control.py`.
+  - Tests: 10 en `tests/security/test_owasp_access_control.py`. Suite de CI: 453 passed. Se ajustaron los tests que usaban cuentas sin rol para hacer escrituras.
+- Desplegado en el VPS (2026-12-04, commit f05e48c): el bloqueo del login se comprobó desde Internet (`401×5`, después `429` con `Retry-After: 900`, evidencia 08) y la cuenta de trabajo se promovió a admin.
+- Pendiente:
+  - Riesgos no críticos de la sección 6 del informe (actualizaciones del SO, builds de producción, JWT en `localStorage`, Keycloak `start-dev`, análisis de CVE y alertas).
+- Fuera de alcance (preexistente): `services/api/tests/test_inventory_models.py::test_create_all_registers_three_tables_without_stock_column` falla solo cuando se ejecuta después de otros tests de `services/api/tests` (también sin estos cambios).

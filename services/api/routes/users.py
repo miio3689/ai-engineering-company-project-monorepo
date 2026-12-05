@@ -6,7 +6,7 @@ from json import JSONDecodeError
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from .. import services_auth
-from ..auth_security import get_current_user
+from ..auth_security import get_current_user, require_admin
 from ..models import (
     ProfileCreate,
     RegistrationResponse,
@@ -61,7 +61,7 @@ def register_user(data: UserRegistration) -> RegistrationResponse:
 
 @router.get("", response_model=list[UserResponse])
 def list_users(
-    _: UserResponse = Depends(get_current_user),
+    _: UserResponse = Depends(require_admin),
 ) -> list[UserResponse]:
     return services_auth.listar_usuarios()
 
@@ -69,8 +69,13 @@ def list_users(
 @router.get("/{user_id}", response_model=UserResponse)
 def get_user(
     user_id: int,
-    _: UserResponse = Depends(get_current_user),
+    current_user: UserResponse = Depends(get_current_user),
 ) -> UserResponse:
+    if current_user.role != UserRole.admin and current_user.id != user_id:
+        raise HTTPException(
+            status_code=403,
+            detail="No autorizado para consultar este usuario.",
+        )
     user = services_auth.obtener_usuario_por_id(user_id)
     if user is None:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
