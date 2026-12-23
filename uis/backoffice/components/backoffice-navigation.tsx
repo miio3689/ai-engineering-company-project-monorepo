@@ -149,7 +149,7 @@ export default function BackofficeNavigation() {
 
   return (
     <header
-      className="relative z-40 border-b border-gray-200 bg-white px-4 text-gray-800"
+      className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 px-4 text-gray-800 backdrop-blur-md"
       onKeyDown={(event) => {
         if (event.key === "Escape") closeAll();
       }}
